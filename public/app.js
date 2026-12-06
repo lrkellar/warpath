@@ -261,28 +261,18 @@ function estInfo(r) {
   return { tag, cls: d > 90 ? 'old2' : d > 30 ? 'old1' : '', tip: name + ', last updated ' + tag + ' ago (' + new Date(r.updated * 1000).toLocaleDateString() + '). An estimate, not an exact figure.' };
 }
 const ACT_RANK = { Online: 1, Idle: 2, Offline: 3 }; // sort order for last action; anything else is 4
-// Second sort, applied to matching players only.
-const THEN = [
-  { id: 'weak', label: 'Est. stats, weakest first', cmp: (a, z) => (a.total || Infinity) - (z.total || Infinity) },
-  { id: 'strong', label: 'Est. stats, strongest first', cmp: (a, z) => (z.total || -1) - (a.total || -1) },
-  { id: 'ff', label: 'Fair fight, highest first', cmp: (a, z) => (z.ff || -1) - (a.ff || -1) },
-  { id: 'timer', label: 'Timer, soonest first', cmp: (a, z) => (a.left == null ? Infinity : a.left) - (z.left == null ? Infinity : z.left) },
-  { id: 'act', label: 'Last action: online, idle, offline', cmp: (a, z) => (ACT_RANK[a.act] || 4) - (ACT_RANK[z.act] || 4) || (z.actTs || 0) - (a.actTs || 0) },
-  { id: 'quiet', label: 'Last action, longest ago first', cmp: (a, z) => (ACT_RANK[z.act] || 4) - (ACT_RANK[a.act] || 4) || (a.actTs || 0) - (z.actTs || 0) },
-  { id: 'status', label: 'Status', cmp: (a, z) => a.status.localeCompare(z.status) },
-  { id: 'loc', label: 'Location', cmp: (a, z) => placeName(a.loc).localeCompare(placeName(z.loc)) },
-  { id: 'level', label: 'Level, lowest first', cmp: (a, z) => (a.level || 0) - (z.level || 0) },
-  { id: 'name', label: 'Name', cmp: (a, z) => a.name.localeCompare(z.name) },
-];
+// Second sort, applied to matching players only: any sortable column and a direction, kept in S.then.
+const DIRS = { name: ['A → Z', 'Z → A'], loc: ['A → Z', 'Z → A'], status: ['A → Z', 'Z → A'], level: ['low → high', 'high → low'], left: ['soonest first', 'latest first'],
+  total: ['weakest first', 'strongest first'], beat: ['No → Yes', 'Yes → No'], ff: ['low → high', 'high → low'], act: ['most recent first', 'longest ago first'] };
 const COLS = [
   { key: 'name', label: 'Player', val: (r) => r.name.toLowerCase() },
   { key: 'level', label: 'Lvl', val: (r) => r.level },
   { key: 'loc', label: 'Location', filter: 'set', val: (r) => placeName(r.loc) },
   { key: 'status', label: 'Status', filter: 'set', val: (r) => r.status },
-  { key: 'left', label: 'Timer', val: (r) => (r.left == null ? Infinity : r.left) },
-  { key: 'total', label: 'Est. stats (FFS)', filter: 'num', val: (r) => (r.total == null ? Infinity : r.total) },
+  { key: 'left', label: 'Timer', val: (r) => (r.left == null ? Infinity : r.left), none: (r) => r.left == null },
+  { key: 'total', label: 'Est. stats (FFS)', filter: 'num', val: (r) => (r.total == null ? Infinity : r.total), none: (r) => r.total == null },
   { key: 'beat', label: 'Can beat', filter: 'set', val: (r) => r.beat },
-  { key: 'ff', label: 'FF', val: (r) => (r.ff == null ? -1 : r.ff) },
+  { key: 'ff', label: 'FF', val: (r) => (r.ff == null ? -1 : r.ff), none: (r) => r.ff == null },
   { key: 'act', label: 'Last action', filter: 'set', val: (r) => r.act, sortVal: (r) => (ACT_RANK[r.act] || 4) * 1e11 - (r.actTs || 0) },
   { key: 'link', label: 'Torn', nosort: true },
 ];
@@ -320,11 +310,17 @@ function rowHtml(r, dim) {
     <td>${r.id > 0 ? `<a href="https://www.torn.com/profiles.php?XID=${r.id}" target="_blank" rel="noopener">Profile</a> · <a href="https://www.torn.com/loader.php?sid=attack&user2ID=${r.id}" target="_blank" rel="noopener">Attack</a>` : '<span class="muted">demo</span>'}</td>
   </tr>`;
 }
+function thenSort() {
+  const t = S.then;
+  return t && typeof t === 'object' && DIRS[t.key] ? { key: t.key, dir: t.dir < 0 ? -1 : 1 } : { key: 'total', dir: 1 };
+}
+function setThen(key, d) { S.then = { key, dir: d }; save(); render(); }
 function render() {
   const me = myTotal();
   $('mySummary').textContent = me ? `Your total: ${fmt(me)}` : 'Enter your four stats or load them (250m, 1.2b and plain numbers all work).';
+  const then2 = thenSort();
   const FUNNEL = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2h13l-5 6.2V14l-3-1.6V8.2z"/></svg>';
-  $('head').innerHTML = COLS.map((c) => `<th class="${sort.key === c.key ? 'sorted' : ''}"><div class="th"><span class="lbl"${c.nosort ? '' : ` data-sort="${c.key}"`}>${c.label}${sort.key === c.key ? `<span class="arr">${sort.dir > 0 ? '▲' : '▼'}</span>` : ''}</span>${c.filter ? `<button data-filter="${c.key}" class="${filterActive(c) ? 'on' : ''}" title="Filter" aria-label="Filter ${c.label}">${FUNNEL}</button>` : ''}</div></th>`).join('');
+  $('head').innerHTML = COLS.map((c) => `<th class="${sort.key === c.key ? 'sorted' : ''}"><div class="th"><span class="lbl"${c.nosort ? '' : ` data-sort="${c.key}"`}>${c.label}${sort.key === c.key ? `<span class="arr">${sort.dir > 0 ? '▲' : '▼'}</span>` : then2.key === c.key ? `<span class="arr2" title="Second sort (matches only)">2${then2.dir > 0 ? '▲' : '▼'}</span>` : ''}</span>${c.filter ? `<button data-filter="${c.key}" class="${filterActive(c) ? 'on' : ''}" title="Filter" aria-label="Filter ${c.label}">${FUNNEL}</button>` : ''}</div></th>`).join('');
 
   renderWar();
   $('ffsBox').hidden = !(needFfs && mode === 'live');
@@ -338,13 +334,17 @@ function render() {
 
   const all = rows.map(decorate);
   const col = COLS.find((c) => c.key === sort.key);
-  const weak = THEN[0].cmp, then = (THEN.find((t) => t.id === S.then) || THEN[0]).cmp, key = col.sortVal || col.val;
-  const sorter = (tie) => (a, z) => {
-    const x = key(a), y = key(z);
-    return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || tie(a, z) || weak(a, z);
+  const cmpBy = (c, d) => (a, z) => {
+    if (c.none) { const na = c.none(a), nz = c.none(z); if (na || nz) return na - nz; }
+    const k = c.sortVal || c.val, x = k(a), y = k(z);
+    return (x < y ? -1 : x > y ? 1 : 0) * d;
   };
+  const first = cmpBy(col, sort.dir), weak = cmpBy(COLS.find((c) => c.key === 'total'), 1), second = cmpBy(COLS.find((c) => c.key === then2.key), then2.dir);
+  const sorter = (tie) => (a, z) => first(a, z) || tie(a, z) || weak(a, z);
+  $('sort1').textContent = col.label.replace(' (FFS)', '') + (sort.dir > 0 ? ' ▲' : ' ▼');
+  $('then').value = then2.key; $('thenDir').textContent = DIRS[then2.key][then2.dir > 0 ? 0 : 1];
   // Everyone stays listed: matches on top, a blank gap, then the rest greyed out.
-  const shown = all.filter((r) => passes(r)).sort(sorter(then)), rest = all.filter((r) => !passes(r)).sort(sorter(weak));
+  const shown = all.filter((r) => passes(r)).sort(sorter(second)), rest = all.filter((r) => !passes(r)).sort(sorter(weak));
   $('body').innerHTML =
     (shown.map((r) => rowHtml(r)).join('') || '<tr><td class="empty" colspan="10">Nobody matches these filters.</td></tr>') +
     (rest.length ? '<tr class="gap" aria-hidden="true"><td colspan="10"></td></tr>' + rest.map((r) => rowHtml(r, true)).join('') : '');
@@ -491,14 +491,15 @@ $('allies').onclick = () => {
   S.showAllies = !S.showAllies; save(); render();
   if (S.showAllies && mode === 'live' && !allies.length) loadAllies().then(loadEstimates).catch((e) => { problem = e.message; render(); });
 };
-$('then').innerHTML = THEN.map((t) => '<option value="' + t.id + '">' + t.label + '</option>').join('');
-$('then').value = THEN.some((t) => t.id === S.then) ? S.then : 'weak';
-$('then').onchange = () => { S.then = $('then').value; save(); render(); };
+$('then').innerHTML = COLS.filter((c) => !c.nosort).map((c) => '<option value="' + c.key + '">' + c.label.replace(' (FFS)', '') + '</option>').join('');
+$('then').onchange = () => setThen($('then').value, 1);
+$('thenDir').onclick = () => { const t = thenSort(); setThen(t.key, -t.dir); };
 $('clear').onclick = () => { Object.assign(F, { loc: null, status: null, beat: null, act: null, maxPct: null, hideUnknown: false, hospWithin: null }); render(); };
 $('head').addEventListener('click', (e) => {
   const fb = e.target.closest('[data-filter]'), sb = e.target.closest('[data-sort]');
   const f = fb && fb.dataset.filter, s = sb && sb.dataset.sort;
   if (f) { if ($('pop') && $('pop').dataset.key === f) closePop(); else { openPop(fb, f); $('pop').dataset.key = f; } }
+  else if (s && e.shiftKey) { const t = thenSort(); setThen(s, t.key === s ? -t.dir : 1); }
   else if (s) { sort = { key: s, dir: sort.key === s ? -sort.dir : 1 }; render(); }
 });
 $('places').addEventListener('click', (e) => {

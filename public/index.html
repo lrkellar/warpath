@@ -194,8 +194,13 @@
   .lead b { font: 700 12px Arial, sans-serif; min-width: 0; color: #fff; letter-spacing: 0; }
   .wbot { display: flex; justify-content: space-between; gap: 10px; color: #aaa; font-size: 11.5px; white-space: nowrap; }
   .wbot b { color: #ddd; } .wbot .hot { color: #f0a83a; }
-  #thenWrap { display: inline-flex; align-items: center; gap: 5px; color: #aaa; font-size: 11.5px; font-weight: 400; margin: 0; }
-  #then { width: auto; padding: 2px 4px; font-size: 11.5px; height: 22px; }
+  #sortBox { display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px; background: #2b2b2b; border: 1px solid #000; border-radius: 5px; box-shadow: inset 0 1px 0 #444; }
+  #sortBox .k { color: #9ccc2e; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  #sortBox .k.dimmer { color: #888; font-weight: 400; letter-spacing: .03em; text-transform: none; }
+  #sort1 { color: #fff; font-weight: 700; font-size: 12px; white-space: nowrap; }
+  #then { width: auto; padding: 2px 4px; font-size: 12px; height: 24px; }
+  #thenDir { padding: 2px 8px; height: 24px; min-width: 104px; font-size: 11.5px; }
+  .th .arr2 { color: #c9a6ff; margin-left: 5px; font-size: 9px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -286,7 +291,9 @@
     </div>
   </div>
   <div id="places"></div>
-  <div id="bar"><span id="count"></span><button id="clear">Clear filters</button><label id="thenWrap" title="Second sort. Orders the matching players inside whatever the clicked column header groups together. The greyed-out players are not affected.">Matches: then by <select id="then"></select></label><span id="estNote">~ Stats are FF Scouter estimates, not exact. The small tag is how old each one is; hover for its source.</span><span class="sp"></span><button id="allies" aria-pressed="false">Show the team</button></div>
+  <div id="bar"><span id="count"></span><button id="clear">Clear filters</button><div id="sortBox" title="The first sort comes from the column header you click. The second sort orders the matching players inside it; greyed-out players are not affected. Shift+click a header also sets the second sort.">
+      <span class="k">Sort</span><span id="sort1"></span><span class="k">then</span><select id="then" aria-label="Second sort column"></select><button id="thenDir" aria-label="Reverse the second sort"></button><span class="k dimmer">matches only</span>
+    </div><span id="estNote">~ Stats are FF Scouter estimates, not exact. The small tag is how old each one is; hover for its source.</span><span class="sp"></span><button id="allies" aria-pressed="false">Show the team</button></div>
   <div id="split">
   <div class="tablewrap">
     <table>

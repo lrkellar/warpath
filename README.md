@@ -19,7 +19,7 @@ Double-click `start.bat`, or run `node server.js` and open http://localhost:8787
 - Paste a Torn **Limited** API key in Setup and press *Save and load live data*. Leave the faction ID blank
   to use your current ranked-war opponent. The same key is used for FF Scouter; if it is not registered there yet, the page offers a one-click registration.
 - The header shows the current ranked war: both scores, lead against the target, and each side's chain with its timer.
-- "Matches: then by" is a second sort that applies only to the players matching your filters. Last action sorts Online, Idle, Offline.
+- The Sort box above the table shows the first sort (the header you clicked) and lets you pick a second sort and its direction; the second sort applies only to players matching your filters. Shift+click a header does the same. Last action sorts Online, Idle, Offline, then by time.
 - Click the funnel on a column header for Excel-style filters. Example: Location = Japan, Can beat = Yes.
 - Stat figures are FF Scouter estimates (shown with ~). The tag beside each is its age (amber over 30 days, red over 90); hover for the source.
 - Matches stay on top; the rest of the faction is greyed out below a gap.
