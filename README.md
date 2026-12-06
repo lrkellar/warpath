@@ -10,7 +10,7 @@ to api.torn.com and ffscouter.com, and is stored only in that browser.
 ## Share it
 `docs/index.html` is the whole app in one file (rebuild it with `node build.js` after changes).
 - **Send the file** – a teammate can open it by double-clicking; no install.
-- **GitHub Pages** – push this folder to a public repo, then Settings → Pages → Deploy from a branch → `main` / `/docs`.
+- **GitHub Pages** – push this folder to a public repo and turn on Pages for the `main` branch (root or `/docs` both work).
 
 ## Run locally while developing
 Double-click `start.bat`, or run `node server.js` and open http://localhost:8787 (Node 18+).
