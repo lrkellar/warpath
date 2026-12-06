@@ -124,10 +124,12 @@ function renderWar() {
   const us = war.mine, foe = war.foe, t = now(), lead = Math.abs(us.score - foe.score), ahead = us.score >= foe.score;
   const pct = war.target ? Math.min(100, (lead / war.target) * 100) : 0;
   const state = war.winner ? (war.winner === us.id ? 'WON' : 'LOST') : war.start > t ? 'STARTS IN ' + clock(war.start - t) : 'LEAD TARGET';
+  const left = Math.max(0, (war.target || 0) - lead);
+  const togo = war.winner || war.start > t || !war.target ? '' : '<div class="togo ' + (ahead ? 'us' : 'foe') + '" title="Points the leading faction still needs to reach the lead target"><b>' + left.toLocaleString() + '</b> ' + (left ? 'to go' : '— target met') + '</div>';
   el.innerHTML =
     '<div class="wtop"><span class="foe">' + esc(foe.name) + '</span><span class="us">' + esc(us.name) + '</span></div>' +
     '<div class="wmid"><b class="foe">' + foe.score.toLocaleString() + '</b>' +
-      '<div class="lead">' + state + '<div class="bar"><i class="' + (ahead ? '' : 'foe') + '" style="width:' + pct.toFixed(1) + '%"></i></div>' +
+      '<div class="lead">' + togo + state + '<div class="bar"><i class="' + (ahead ? '' : 'foe') + '" style="width:' + pct.toFixed(1) + '%"></i></div>' +
       '<b class="' + (ahead ? 'us' : 'foe') + '">' + lead.toLocaleString() + '</b> / ' + (war.target || 0).toLocaleString() + '</div>' +
       '<b class="us">' + us.score.toLocaleString() + '</b></div>' + burnHtml(t) +
     '<div class="wbot"><span>' + chainText(foe) + '</span><span>' + chainText(us) + '</span></div>';
