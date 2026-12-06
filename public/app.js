@@ -1,5 +1,5 @@
 'use strict';
-/* global TravelLogic, RWARFF_SNAPSHOT */
+/* global TravelLogic */
 const L = TravelLogic;
 const $ = (id) => document.getElementById(id);
 const STORE = 'rwtf.v2';
@@ -82,12 +82,6 @@ function fromTorn(m) {
   return { id: Number(m.id), name: String(m.name || m.id), level: Number(m.level) || 0, loc, status, until: Number(until) || null, from: w.from || null,
     act, actTs: Number(m.last_action && m.last_action.timestamp) || 0 };
 }
-function fromSnapshot(r) {
-  const dest = L.findDestination(r.destination) || 'torn';
-  if (r.state === 'A') return { id: r.id, name: r.name, level: r.level, loc: dest, status: 'Abroad', until: null, act: '?', actTs: 0 };
-  return { id: r.id, name: r.name, level: r.level, loc: r.returning ? 'torn' : dest, from: r.returning ? dest : null,
-    status: r.returning ? 'Returning' : 'Flying in', until: r.landing || null, act: '?', actTs: 0 };
-}
 const memberList = (j) => (Array.isArray(j.members) ? j.members : Object.entries(j.members || {}).map(([id, m]) => Object.assign({ id: Number(id) }, m)));
 async function loadAllies() {
   const basic = (await torn('/faction/basic')).basic || {};
@@ -133,10 +127,37 @@ async function refresh() {
     problem = e.message; render();
   }
 }
-function loadSnapshot() {
-  allies = []; rows = RWARFF_SNAPSHOT.rows.map(fromSnapshot); mode = 'snapshot'; enemyName = RWARFF_SNAPSHOT.enemy; lastLoad = now();
+// ---------- demo: a made-up faction, shown until someone has unlocked and loaded with a working key ----------
+const DEMO_ME = 2e9;
+let demoEst = {};
+const meTotal = () => myTotal() || (mode === 'demo' ? DEMO_ME : 0);
+function loadDemo() {
+  const t = now(), me = myTotal() || DEMO_ME;
+  const rnd = (lo, hi) => lo + Math.random() * (hi - lo), int = (lo, hi) => Math.floor(rnd(lo, hi + 1)), pick = (arr) => arr[int(0, arr.length - 1)];
+  const A = ['Iron', 'Grim', 'Night', 'Red', 'Ash', 'Storm', 'Void', 'Dusk', 'Frost', 'Shade', 'Rust', 'Volt', 'Onyx', 'Cinder', 'Hollow', 'Rogue', 'Silent', 'Brass', 'Ember', 'Slate'];
+  const B = ['Wolf', 'Raven', 'Fox', 'Viper', 'Hawk', 'Moth', 'Jackal', 'Lynx', 'Crow', 'Mantis', 'Otter', 'Shrike', 'Badger', 'Heron', 'Wasp', 'Stag'];
+  const used = new Set();
+  const name = () => { let n; do { n = pick(A) + pick(B) + (Math.random() < 0.35 ? int(2, 99) : ''); } while (used.has(n)); used.add(n); return n; };
+  demoEst = {};
+  const member = (id) => {
+    const roll = Math.random(), dest = pick(L.DESTINATIONS);
+    let state = 'Okay', description = 'Okay', until = null;
+    if (roll < 0.28) { state = 'Abroad'; description = 'In ' + dest.name; }
+    else if (roll < 0.40) { state = 'Traveling'; description = 'Traveling to ' + dest.name; }
+    else if (roll < 0.47) { state = 'Traveling'; description = 'Returning to Torn from ' + dest.name; }
+    else if (roll < 0.57) { state = 'Hospital'; description = 'In a ' + dest.adj[0] + ' hospital'; until = t + 60 * int(2, 90); }
+    else if (roll < 0.78) { state = 'Hospital'; description = 'In hospital'; until = t + 60 * int(2, 240); }
+    else if (roll < 0.81) { state = 'Jail'; description = 'In jail'; until = t + 60 * int(5, 120); }
+    const a2 = Math.random(), act = a2 < 0.3 ? 'Online' : a2 < 0.45 ? 'Idle' : 'Offline';
+    const seen = t - (act === 'Online' ? int(0, 120) : act === 'Idle' ? int(300, 1500) : int(1800, 86400));
+    if (Math.random() > 0.08) { const total = me * Math.pow(10, rnd(-1.3, 0.9)); demoEst[id] = { total, ff: Math.min(3, 1 + (8 / 3) * Math.sqrt(total / me)) }; }
+    return { id, name: name(), level: int(15, 100), status: { state, description, until }, last_action: { status: act, timestamp: seen } };
+  };
+  // Negative ids: these people do not exist, so nothing links out to a real Torn profile.
+  rows = Array.from({ length: 46 }, (_, i) => member(-(i + 1))).map(fromTorn);
+  allies = Array.from({ length: 38 }, (_, i) => member(-(1001 + i))).map(fromTorn);
+  enemyName = 'Demo faction'; allyName = 'Demo team'; mode = 'demo'; lastLoad = t;
   render();
-  loadEstimates();
 }
 
 // ---------- data: FF Scouter ----------
@@ -161,9 +182,9 @@ async function loadEstimates() {
 
 // ---------- table ----------
 function decorate(r) {
-  const me = myTotal();
+  const me = meTotal();
   const manual = S.manual[r.id];
-  const e = S.est[r.id];
+  const e = (mode === 'demo' ? demoEst : S.est)[r.id];
   const total = manual || (e && e.total) || null;
   const pct = total && me ? (total / me) * 100 : null;
   let beat = 'Unknown';
@@ -208,11 +229,11 @@ function rowHtml(r, dim) {
   const where = placeName(r.loc) + (r.from ? ` <span class="muted">from ${esc(placeName(r.from))}</span>` : '');
   const ago = r.actTs ? ` <span class="muted">${dur(now() - r.actTs)} ago</span>` : '';
   return `<tr${dim ? ' class="dim"' : ''}>
-    <td><a href="https://www.torn.com/profiles.php?XID=${r.id}" target="_blank" rel="noopener">${esc(r.name)}</a> <span class="muted">[${r.id}]</span></td>
+    <td>${r.id > 0 ? `<a href="https://www.torn.com/profiles.php?XID=${r.id}" target="_blank" rel="noopener">${esc(r.name)}</a> <span class="muted">[${r.id}]</span>` : esc(r.name)}</td>
     <td>${r.level || ''}</td><td>${where}</td><td class="st st-${esc(r.status.split(' ')[0])}">${esc(r.status)}</td><td>${timer}</td>
     <td>${est}</td><td class="${r.beat}">${r.beat}</td><td>${r.ff ? r.ff.toFixed(2) : '—'}</td>
     <td><span class="dot ${esc(r.act)}"></span>${esc(r.act)}${ago}</td>
-    <td><a href="https://www.torn.com/profiles.php?XID=${r.id}" target="_blank" rel="noopener">Profile</a> · <a href="https://www.torn.com/loader.php?sid=attack&user2ID=${r.id}" target="_blank" rel="noopener">Attack</a></td>
+    <td>${r.id > 0 ? `<a href="https://www.torn.com/profiles.php?XID=${r.id}" target="_blank" rel="noopener">Profile</a> · <a href="https://www.torn.com/loader.php?sid=attack&user2ID=${r.id}" target="_blank" rel="noopener">Attack</a>` : '<span class="muted">demo</span>'}</td>
   </tr>`;
 }
 function render() {
@@ -224,10 +245,10 @@ function render() {
   const b = $('banner');
   $('goMsg').textContent = problem || (mode === 'live' ? 'Loaded — the table below is live.' : 'Everything you type here is saved in this browser automatically.');
   if (problem) { b.hidden = false; b.textContent = problem; }
-  else if (mode === 'snapshot') { b.hidden = false; b.textContent = `Sample data: enemy travellers recorded during one war (${RWARFF_SNAPSHOT.taken}), with no hospital status or stats. Add your key in Setup and press Refresh live for your own war.`; }
+  else if (mode === 'demo') { b.hidden = false; b.textContent = 'Demo — these players are randomly generated, not a real faction. Enter the team code and your Torn key in Setup to see your own war.'; }
   else if (mode === 'live' && !me) { b.hidden = false; b.textContent = 'Add your battle stats in Setup so players can be marked beatable.'; }
   else b.hidden = true;
-  if (mode === 'none') { renderAllies(); $('body').innerHTML = '<tr><td class="empty" colspan="10" style="white-space:normal"><b>1.</b> Paste your Torn Limited API key in Setup &nbsp; <b>2.</b> Press “Save and load live data” &nbsp; <b>3.</b> Filter by place and “Can beat”.<br><span class="muted">Just looking? Press “Sample data”.</span></td></tr>'; $('count').textContent = ''; $('places').innerHTML = ''; return; }
+  if (mode === 'none') { renderAllies(); $('body').innerHTML = '<tr><td class="empty" colspan="10" style="white-space:normal"><b>1.</b> Paste your Torn Limited API key in Setup &nbsp; <b>2.</b> Press “Save and load live data” &nbsp; <b>3.</b> Filter by place and “Can beat”.</td></tr>'; $('count').textContent = ''; $('places').innerHTML = ''; return; }
 
   const all = rows.map(decorate);
   const col = COLS.find((c) => c.key === sort.key);
@@ -255,7 +276,7 @@ function render() {
     const on = F.loc && F.loc.size === 1 && F.loc.has(placeName(id));
     return `<button class="place${on ? ' on' : ''}" data-place="${esc(placeName(id))}">${esc(placeName(id))} <b>${p.yes}</b>/${p.n}${p.no ? ` <span class="x">${p.no} strong</span>` : ''}</button>`;
   }).join('');
-  setStatus(`${mode === 'snapshot' ? 'SAMPLE · ' : ''}${enemyName} · updated ${new Date(lastLoad * 1000).toLocaleTimeString()}`);
+  setStatus(`${mode === 'demo' ? 'DEMO · ' : ''}${enemyName} · updated ${new Date(lastLoad * 1000).toLocaleTimeString()}`);
 }
 
 // One compact card per faction mate: coloured edge and dot = online state, big number = FF Scouter stats.
@@ -265,7 +286,7 @@ function allyRow(r) {
   const seen = r.act === 'Online' ? 'online now' : r.act === 'Idle' ? 'idle' : r.actTs ? 'seen ' + dur(now() - r.actTs) + ' ago' : 'offline';
   return '<div class="mate ' + esc(r.act) + '">' +
     '<span class="dot ' + esc(r.act) + '" title="' + esc(r.act) + '"></span>' +
-    '<a href="https://www.torn.com/profiles.php?XID=' + r.id + '" target="_blank" rel="noopener">' + esc(r.name) + '</a>' +
+    (r.id > 0 ? '<a href="https://www.torn.com/profiles.php?XID=' + r.id + '" target="_blank" rel="noopener">' + esc(r.name) + '</a>' : '<a>' + esc(r.name) + '</a>') +
     '<span class="bs">' + (r.total ? fmt(r.total) : '—') + '</span>' +
     '<span class="sub">' + esc(placeName(r.loc)) + ' · ' + cond + ' · ' + seen + '</span></div>';
 }
@@ -281,7 +302,7 @@ function renderAllies() {
   if (!on) return;
   $('allyNote').textContent = '';
   const note = (t) => { $('allyBody').innerHTML = '<p class="empty" style="white-space:normal;margin:0">' + t + '</p>'; };
-  if (!allies.length) return note(mode === 'snapshot' ? 'The sample only holds enemy players. Press Refresh live to load your faction.' : 'Press Refresh live to load your faction.');
+  if (!allies.length) return note('Press Refresh live to load your faction.');
   const rank = (r) => (r.act === 'Online' ? 0 : r.act === 'Idle' ? 1 : 2);
   const here = allies.map(decorate).filter((r) => passes(r, null, true));
   $('allyNote').textContent = here.length + ' of ' + allies.length;
@@ -376,7 +397,6 @@ document.addEventListener('change', (e) => { if (e.target.closest('#settings') |
 document.addEventListener('mousedown', (e) => { if ($('pop') && !e.target.closest('#pop') && !e.target.closest('[data-filter]')) closePop(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
 $('refresh').onclick = $('go').onclick = () => { readForm(); refresh(); };
-$('snap').onclick = () => { readForm(); loadSnapshot(); };
 $('loadStats').onclick = () => { readForm(); if (!S.unlocked) return; loadMyStats().catch((e) => setStatus(e.message)); };
 $('allies').onclick = () => {
   S.showAllies = !S.showAllies; save(); render();
@@ -396,7 +416,7 @@ $('places').addEventListener('click', (e) => {
   render();
 });
 $('body').addEventListener('click', (e) => {
-  const el = e.target.closest('.est'); if (!el) return;
+  const el = e.target.closest('.est'); if (!el || mode === 'demo') return;
   const id = el.dataset.id;
   const v = prompt('Total battle stats for this player (e.g. 850m or 1.2b). Leave blank to go back to the FF Scouter figure.', S.manual[id] ? fmt(S.manual[id]) : '');
   if (v === null) return;
@@ -410,5 +430,5 @@ syncSetup(false); syncGate();
 $('unlock').onclick = () => unlock();
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
 $('gear').onclick = () => syncSetup($('settings').hidden);
-if (S.keyOk && S.unlocked) refresh();
+if (S.keyOk && S.unlocked) refresh().then(() => { if (mode === 'none') loadDemo(); }); else loadDemo();
 window.__ingest = ingest; // lets a test page feed in members without a key

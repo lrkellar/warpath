@@ -21,4 +21,4 @@ Double-click `start.bat`, or run `node server.js` and open http://localhost:8787
 - Click the funnel on a column header for Excel-style filters. Example: Location = Japan, Can beat = Yes.
 - Matches stay on top; the rest of the faction is greyed out below a gap.
 - *Show the team* (or *Show local team* once a location is picked) lists your own members under the same location / status / activity filters.
-- *Sample data* loads enemy travellers recorded once from RWARFF's travel feed, to look around without a key.
+- Until someone unlocks and loads with a working key, the page shows a randomly generated demo faction.
