@@ -8,7 +8,7 @@ const EST_TTL = 3600; // FF Scouter asks callers to cache for about an hour
 const S = Object.assign({
   tornKey: '', ffsKey: '', factionId: '',
   stats: { strength: '', defense: '', speed: '', dexterity: '' },
-  beatPct: 80, threatPct: 120, auto: false, keyOk: false, showAllies: false,
+  beatPct: 80, threatPct: 120, auto: false, keyOk: false, unlocked: false, showAllies: false,
   est: {},     // id -> { total, ff, updated, fetched }
   manual: {},  // id -> total typed by the user
 }, JSON.parse(localStorage.getItem(STORE) || '{}'));
@@ -98,7 +98,26 @@ async function loadAllies() {
 function ingest(members, name) { // also used for testing
   rows = members.map(fromTorn); mode = 'live'; enemyName = name; lastLoad = now(); render();
 }
+// ---------- team access code ----------
+// A courtesy gate, not security: this page is public code and only ever uses the visitor's own API key.
+// Only a fingerprint of the code is kept here, so the code itself is not readable in the source.
+const CODE_HASH = '9fb140ba34fc273ee6a344183f39792102c07694fc49b2b2869de1dc5908d201';
+async function fingerprint(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('warpath:' + s.trim().toLowerCase()));
+  return [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+async function unlock() {
+  if ((await fingerprint($('code').value)) === CODE_HASH) { S.unlocked = true; save(); $('code').value = ''; problem = ''; syncGate(); render(); }
+  else { $('gateMsg').textContent = 'That code is not right.'; $('code').select(); }
+}
+function syncGate() {
+  const ok = !!S.unlocked;
+  $('gate').hidden = ok;
+  for (const id of ['go', 'refresh', 'loadStats']) { $(id).disabled = !ok; $(id).title = ok ? '' : 'Enter the team access code in Setup first'; }
+}
+
 async function refresh() {
+  if (!S.unlocked) { problem = 'Enter the team access code in Setup first.'; syncSetup(true); render(); return; }
   try {
     problem = ''; setStatus('Loading enemy faction…'); $('goMsg').textContent = 'Loading…';
     if (!myTotal() && S.tornKey) await loadMyStats().catch(() => {});
@@ -329,7 +348,7 @@ function fillForm() {
 // Setup collapses to the gear once a key has worked; it stays open until then.
 function syncSetup(open) {
   $('gear').hidden = !S.keyOk;
-  $('settings').hidden = S.keyOk && !open;
+  $('settings').hidden = S.keyOk && S.unlocked && !open;
   $('settings').open = true;
   $('gear').setAttribute('aria-expanded', String(!$('settings').hidden));
 }
@@ -351,7 +370,7 @@ document.addEventListener('mousedown', (e) => { if ($('pop') && !e.target.closes
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
 $('refresh').onclick = $('go').onclick = () => { readForm(); refresh(); };
 $('snap').onclick = () => { readForm(); loadSnapshot(); };
-$('loadStats').onclick = () => { readForm(); loadMyStats().catch((e) => setStatus(e.message)); };
+$('loadStats').onclick = () => { readForm(); if (!S.unlocked) return; loadMyStats().catch((e) => setStatus(e.message)); };
 $('allies').onclick = () => {
   S.showAllies = !S.showAllies; save(); render();
   if (S.showAllies && mode === 'live' && !allies.length) loadAllies().then(loadEstimates).catch((e) => { problem = e.message; render(); });
@@ -380,7 +399,9 @@ $('body').addEventListener('click', (e) => {
 });
 
 fillForm(); schedule(); render();
-syncSetup(false);
+syncSetup(false); syncGate();
+$('unlock').onclick = () => unlock();
+$('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
 $('gear').onclick = () => syncSetup($('settings').hidden);
-if (S.keyOk) refresh();
+if (S.keyOk && S.unlocked) refresh();
 window.__ingest = ingest; // lets a test page feed in members without a key

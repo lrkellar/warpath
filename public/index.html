@@ -171,6 +171,8 @@
   #pop label { font-weight: 400; }
   .keyuse th { background: var(--head); } .keyuse th, .keyuse td { border-color: #222; }
   footer { color: #7d8791; }
+  [hidden] { display: none !important; }
+  button:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(1); }
 </style>
 </head>
 <body>
@@ -214,6 +216,11 @@
   <details class="settings" id="settings" open>
     <summary>Setup — keys, your stats, what counts as beatable</summary>
     <div class="body">
+      <div class="grid" id="gate">
+        <label>Team access code <input id="code" type="password" autocomplete="off" placeholder="ask your faction lead"></label>
+        <button id="unlock" class="primary">Unlock</button>
+        <span class="hint" id="gateMsg">Enter the team code to enable loading with your API key.</span>
+      </div>
       <div class="grid">
         <label>Torn API key (Limited) <input id="tornKey" type="password" autocomplete="off"></label>
         <label>FF Scouter key <input id="ffsKey" type="password" autocomplete="off" placeholder="blank = same as Torn key"></label>
