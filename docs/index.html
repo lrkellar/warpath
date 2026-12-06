@@ -57,8 +57,8 @@
   .tablewrap { height: calc(100vh - 330px); min-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
   table { width: 100%; min-width: 1120px; border-collapse: collapse; table-layout: fixed; }
   td { overflow: hidden; text-overflow: ellipsis; }
-  #head th:nth-child(1) { width: 17%; } #head th:nth-child(2) { width: 5%; } #head th:nth-child(3) { width: 13%; } #head th:nth-child(4) { width: 10%; } #head th:nth-child(5) { width: 10%; }
-  #head th:nth-child(6) { width: 18%; } #head th:nth-child(7) { width: 9%; } #head th:nth-child(8) { width: 5%; } #head th:nth-child(9) { width: 13%; }
+  #head th:nth-child(1) { width: 14%; } #head th:nth-child(2) { width: 4%; } #head th:nth-child(3) { width: 10%; } #head th:nth-child(4) { width: 8%; } #head th:nth-child(5) { width: 8%; }
+  #head th:nth-child(6) { width: 8%; } #head th:nth-child(7) { width: 15%; } #head th:nth-child(8) { width: 7%; } #head th:nth-child(9) { width: 5%; } #head th:nth-child(10) { width: 13%; } #head th:nth-child(11) { width: 8%; }
   tr.dim td { opacity: .32; } tr.dim:hover td { opacity: .7; }
   tr.gap td { height: 62px; border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); background: var(--bg); }
   tr.gap:hover { background: none; }
@@ -201,6 +201,7 @@
   #then { width: auto; padding: 2px 4px; font-size: 12px; height: 24px; }
   #thenDir { padding: 2px 8px; height: 24px; min-width: 104px; font-size: 11.5px; }
   .th .arr2 { color: #c9a6ff; margin-left: 5px; font-size: 9px; white-space: nowrap; }
+  .rv-On { color: #8abf38; } .rv-Faction { color: #f0a83a; } .rv-Off { color: #e9695f; font-weight: 700; } .rv-unknown { color: #888; }
 </style>
 </head>
 <body>
@@ -528,7 +529,7 @@ const save = () => localStorage.setItem(STORE, JSON.stringify(S));
 let allies = [], allyName = '';
 let rows = [], mode = 'none', enemyName = '', lastLoad = 0, timer = null, problem = '';
 // Excel-style filters: a Set of allowed values per column (null = everything).
-const F = { loc: null, status: null, beat: null, act: null, maxPct: null, hideUnknown: false, hospWithin: null };
+const F = { loc: null, status: null, rev: null, beat: null, act: null, maxPct: null, hideUnknown: false, hospWithin: null };
 let sort = { key: 'loc', dir: 1 };
 
 // ---------- helpers ----------
@@ -618,6 +619,8 @@ function renderWar() {
       '<b class="us">' + us.score.toLocaleString() + '</b></div>' +
     '<div class="wbot"><span>' + chainText(foe) + '</span><span>' + chainText(us) + '</span></div>';
 }
+// Torn's revive setting, shortened for the table
+const REVIVES = { everyone: 'On', 'friends & faction': 'Faction only', 'no one': 'Off' };
 // Torn member -> table row
 function fromTorn(m) {
   const w = L.parseLocation(m.status);
@@ -631,7 +634,7 @@ function fromTorn(m) {
   const rawAct = String((m.last_action && m.last_action.status) || '').trim().toLowerCase();
   const act = rawAct === 'online' ? 'Online' : rawAct === 'idle' ? 'Idle' : rawAct === 'offline' ? 'Offline' : '?';
   return { id: Number(m.id), name: String(m.name || m.id), level: Number(m.level) || 0, loc, status, until: Number(until) || null, from: w.from || null,
-    act, actTs: Number(m.last_action && m.last_action.timestamp) || 0 };
+    act, actTs: Number(m.last_action && m.last_action.timestamp) || 0, rev: REVIVES[String(m.revive_setting || '').toLowerCase()] || '?' };
 }
 const memberList = (j) => (Array.isArray(j.members) ? j.members : Object.entries(j.members || {}).map(([id, m]) => Object.assign({ id: Number(id) }, m)));
 async function loadAllies() {
@@ -703,7 +706,7 @@ function loadDemo() {
     const a2 = Math.random(), act = a2 < 0.3 ? 'Online' : a2 < 0.45 ? 'Idle' : 'Offline';
     const seen = t - (act === 'Online' ? int(0, 120) : act === 'Idle' ? int(300, 1500) : int(1800, 86400));
     if (Math.random() > 0.08) { const total = me * Math.pow(10, rnd(-1.3, 0.9)); demoEst[id] = { total, ff: Math.min(3, 1 + (8 / 3) * Math.sqrt(total / me)), source: Math.random() < 0.8 ? 'bss' : 'premium', updated: t - Math.floor(86400 * Math.pow(10, rnd(-1.5, 2.3))) }; }
-    return { id, name: name(), level: int(15, 100), status: { state, description, until }, last_action: { status: act, timestamp: seen } };
+    return { id, name: name(), level: int(15, 100), status: { state, description, until }, last_action: { status: act, timestamp: seen }, revive_setting: pick(['Everyone', 'Everyone', 'Friends & faction', 'No one', 'No one']) };
   };
   // Negative ids: these people do not exist, so nothing links out to a real Torn profile.
   rows = Array.from({ length: 46 }, (_, i) => member(-(i + 1))).map(fromTorn);
@@ -773,7 +776,7 @@ function estInfo(r) {
 }
 const ACT_RANK = { Online: 1, Idle: 2, Offline: 3 }; // sort order for last action; anything else is 4
 // Second sort, applied to matching players only: any sortable column and a direction, kept in S.then.
-const DIRS = { name: ['A → Z', 'Z → A'], loc: ['A → Z', 'Z → A'], status: ['A → Z', 'Z → A'], level: ['low → high', 'high → low'], left: ['soonest first', 'latest first'],
+const DIRS = { name: ['A → Z', 'Z → A'], loc: ['A → Z', 'Z → A'], status: ['A → Z', 'Z → A'], rev: ['A → Z', 'Z → A'], level: ['low → high', 'high → low'], left: ['soonest first', 'latest first'],
   total: ['weakest first', 'strongest first'], beat: ['No → Yes', 'Yes → No'], ff: ['low → high', 'high → low'], act: ['most recent first', 'longest ago first'] };
 const COLS = [
   { key: 'name', label: 'Player', val: (r) => r.name.toLowerCase() },
@@ -781,6 +784,7 @@ const COLS = [
   { key: 'loc', label: 'Location', filter: 'set', val: (r) => placeName(r.loc) },
   { key: 'status', label: 'Status', filter: 'set', val: (r) => r.status },
   { key: 'left', label: 'Timer', val: (r) => (r.left == null ? Infinity : r.left), none: (r) => r.left == null },
+  { key: 'rev', label: 'Revives', filter: 'set', val: (r) => r.rev },
   { key: 'total', label: 'Est. stats (FFS)', filter: 'num', val: (r) => (r.total == null ? Infinity : r.total), none: (r) => r.total == null },
   { key: 'beat', label: 'Can beat', filter: 'set', val: (r) => r.beat },
   { key: 'ff', label: 'FF', val: (r) => (r.ff == null ? -1 : r.ff), none: (r) => r.ff == null },
@@ -789,8 +793,8 @@ const COLS = [
 ];
 // ally = true checks one of our own players: stat filters (can beat, % of my stats) do not apply to them.
 function passes(r, skip, ally) {
-  for (const k of ['loc', 'status', 'beat', 'act']) {
-    if (k === skip || !F[k] || (ally && k === 'beat')) continue;
+  for (const k of ['loc', 'status', 'rev', 'beat', 'act']) {
+    if (k === skip || !F[k] || (ally && (k === 'beat' || k === 'rev'))) continue;
     if (!F[k].has(COLS.find((c) => c.key === k).val(r))) return false;
   }
   if (skip !== 'total' && !ally) {
@@ -815,7 +819,7 @@ function rowHtml(r, dim) {
   const ago = r.actTs ? ` <span class="muted">${dur(now() - r.actTs)} ago</span>` : '';
   return `<tr${dim ? ' class="dim"' : ''}>
     <td>${r.id > 0 ? `<a href="https://www.torn.com/profiles.php?XID=${r.id}" target="_blank" rel="noopener">${esc(r.name)}</a> <span class="muted">[${r.id}]</span>` : esc(r.name)}</td>
-    <td>${r.level || ''}</td><td>${where}</td><td class="st st-${esc(r.status.split(' ')[0])}">${esc(r.status)}</td><td>${timer}</td>
+    <td>${r.level || ''}</td><td>${where}</td><td class="st st-${esc(r.status.split(' ')[0])}">${esc(r.status)}</td><td>${timer}</td><td class="rv-${r.rev === '?' ? 'unknown' : esc(r.rev.split(' ')[0])}" title="${r.rev === 'Off' ? 'Revives off: nobody can revive this player' : r.rev === 'Faction only' ? 'Only their friends and faction can revive them' : r.rev === 'On' ? 'Anyone can revive this player' : 'Torn did not report a revive setting'}">${esc(r.rev)}</td>
     <td>${est}</td><td class="${r.beat}">${r.beat}</td><td>${r.ff ? r.ff.toFixed(2) : '—'}</td>
     <td><span class="dot ${esc(r.act)}"></span>${esc(r.act)}${ago}</td>
     <td>${r.id > 0 ? `<a href="https://www.torn.com/profiles.php?XID=${r.id}" target="_blank" rel="noopener">Profile</a> · <a href="https://www.torn.com/loader.php?sid=attack&user2ID=${r.id}" target="_blank" rel="noopener">Attack</a>` : '<span class="muted">demo</span>'}</td>
@@ -841,7 +845,7 @@ function render() {
   else if (mode === 'demo') { b.hidden = false; b.textContent = 'Demo — these players are randomly generated, not a real faction. Enter the team code and your Torn key in Setup to see your own war.'; }
   else if (mode === 'live' && !me) { b.hidden = false; b.textContent = 'Add your battle stats in Setup so players can be marked beatable.'; }
   else b.hidden = true;
-  if (mode === 'none') { renderAllies(); $('body').innerHTML = '<tr><td class="empty" colspan="10" style="white-space:normal"><b>1.</b> Paste your Torn Limited API key in Setup &nbsp; <b>2.</b> Press “Save and load live data” &nbsp; <b>3.</b> Filter by place and “Can beat”.</td></tr>'; $('count').textContent = ''; $('places').innerHTML = ''; return; }
+  if (mode === 'none') { renderAllies(); $('body').innerHTML = '<tr><td class="empty" colspan="11" style="white-space:normal"><b>1.</b> Paste your Torn Limited API key in Setup &nbsp; <b>2.</b> Press “Save and load live data” &nbsp; <b>3.</b> Filter by place and “Can beat”.</td></tr>'; $('count').textContent = ''; $('places').innerHTML = ''; return; }
 
   const all = rows.map(decorate);
   const col = COLS.find((c) => c.key === sort.key);
@@ -857,8 +861,8 @@ function render() {
   // Everyone stays listed: matches on top, a blank gap, then the rest greyed out.
   const shown = all.filter((r) => passes(r)).sort(sorter(second)), rest = all.filter((r) => !passes(r)).sort(sorter(weak));
   $('body').innerHTML =
-    (shown.map((r) => rowHtml(r)).join('') || '<tr><td class="empty" colspan="10">Nobody matches these filters.</td></tr>') +
-    (rest.length ? '<tr class="gap" aria-hidden="true"><td colspan="10"></td></tr>' + rest.map((r) => rowHtml(r, true)).join('') : '');
+    (shown.map((r) => rowHtml(r)).join('') || '<tr><td class="empty" colspan="11">Nobody matches these filters.</td></tr>') +
+    (rest.length ? '<tr class="gap" aria-hidden="true"><td colspan="11"></td></tr>' + rest.map((r) => rowHtml(r, true)).join('') : '');
   $('count').textContent = rest.length ? `${shown.length} match · ${rest.length} others greyed out below` : `${all.length} enemies`;
 
   renderAllies();
@@ -1005,7 +1009,7 @@ $('allies').onclick = () => {
 $('then').innerHTML = COLS.filter((c) => !c.nosort).map((c) => '<option value="' + c.key + '">' + c.label.replace(' (FFS)', '') + '</option>').join('');
 $('then').onchange = () => setThen($('then').value, 1);
 $('thenDir').onclick = () => { const t = thenSort(); setThen(t.key, -t.dir); };
-$('clear').onclick = () => { Object.assign(F, { loc: null, status: null, beat: null, act: null, maxPct: null, hideUnknown: false, hospWithin: null }); render(); };
+$('clear').onclick = () => { Object.assign(F, { loc: null, status: null, rev: null, beat: null, act: null, maxPct: null, hideUnknown: false, hospWithin: null }); render(); };
 $('head').addEventListener('click', (e) => {
   const fb = e.target.closest('[data-filter]'), sb = e.target.closest('[data-sort]');
   const f = fb && fb.dataset.filter, s = sb && sb.dataset.sort;
