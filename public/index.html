@@ -180,6 +180,22 @@
   #ffsBox { border: 1px solid #000; background: #2c3520; color: #dfe8c8; border-radius: 5px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; }
   #ffsBox a { color: var(--accent); } .ffsRow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 8px; }
   #ffsBox label.chk { color: #fff; font-weight: 400; } #ffsMsg { color: #f0c466; }
+  /* war strip in the header, modelled on Torn's own ranked-war box */
+  #war { flex: 0 1 430px; min-width: 300px; background: rgba(20,20,22,.82); border: 1px solid #000; border-radius: 5px; box-shadow: inset 0 1px 0 #3a3a3a; padding: 7px 10px 6px; font-size: 12px; }
+  #war .us { color: #8abf38; } #war .foe { color: #e9695f; }
+  .wtop { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; white-space: nowrap; }
+  .wtop span { overflow: hidden; text-overflow: ellipsis; }
+  .wmid { display: flex; align-items: center; gap: 10px; margin: 3px 0 4px; }
+  .wmid b { font: 400 24px/1 Impact, "Arial Narrow Bold", sans-serif; letter-spacing: .02em; min-width: 62px; }
+  .wmid b:last-child { text-align: right; }
+  .lead { flex: 1; text-align: center; color: #bbb; font-size: 10.5px; letter-spacing: .06em; }
+  .lead .bar { height: 6px; margin: 3px 0; background: #111; border-radius: 3px; overflow: hidden; box-shadow: inset 0 0 0 1px #000; }
+  .lead .bar i { display: block; height: 100%; background: #8abf38; } .lead .bar i.foe { background: #e9695f; margin-left: auto; }
+  .lead b { font: 700 12px Arial, sans-serif; min-width: 0; color: #fff; letter-spacing: 0; }
+  .wbot { display: flex; justify-content: space-between; gap: 10px; color: #aaa; font-size: 11.5px; white-space: nowrap; }
+  .wbot b { color: #ddd; } .wbot .hot { color: #f0a83a; }
+  #thenWrap { display: inline-flex; align-items: center; gap: 5px; color: #aaa; font-size: 11.5px; font-weight: 400; margin: 0; }
+  #then { width: auto; padding: 2px 4px; font-size: 11.5px; height: 22px; }
 </style>
 </head>
 <body>
@@ -212,6 +228,7 @@
     <p class="tag">Enemies you can beat, wherever they've flown — and who's there to back you up.</p>
     <span id="status"></span>
   </div>
+  <div id="war" hidden aria-label="Current ranked war"></div>
   <div class="heroActions">
     <label class="chk">Refresh every
       <select id="every" aria-label="Refresh interval">
@@ -269,7 +286,7 @@
     </div>
   </div>
   <div id="places"></div>
-  <div id="bar"><span id="count"></span><button id="clear">Clear filters</button><span id="estNote">~ Stats are FF Scouter estimates, not exact. The small tag is how old each one is; hover for its source.</span><span class="sp"></span><button id="allies" aria-pressed="false">Show the team</button></div>
+  <div id="bar"><span id="count"></span><button id="clear">Clear filters</button><label id="thenWrap" title="Second sort. Orders the matching players inside whatever the clicked column header groups together. The greyed-out players are not affected.">Matches: then by <select id="then"></select></label><span id="estNote">~ Stats are FF Scouter estimates, not exact. The small tag is how old each one is; hover for its source.</span><span class="sp"></span><button id="allies" aria-pressed="false">Show the team</button></div>
   <div id="split">
   <div class="tablewrap">
     <table>

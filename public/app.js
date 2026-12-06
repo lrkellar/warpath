@@ -58,14 +58,54 @@ async function loadMyStats() {
   }
   save(); fillForm(); render();
 }
+// ---------- current ranked war: scores, lead target, both chains ----------
+let war = null;        // { mine:{id,name,score,chain}, foe:{...}, target, start, end, winner, chains:{id:{current,timeout,cooldown,at}} }
+let myFaction = null;  // { id, name } - does not change during a session
+async function loadMyFaction() {
+  if (!myFaction) { const b = (await torn('/faction/basic')).basic || {}; if (b.id) myFaction = { id: b.id, name: b.name || 'My faction' }; }
+  return myFaction;
+}
 async function resolveEnemy() {
-  if (S.factionId) return { id: String(S.factionId).trim(), name: '' };
-  const [basic, wars] = await Promise.all([torn('/faction/basic'), torn('/faction/wars')]);
-  const mine = basic.basic && basic.basic.id;
+  const [mine, wars] = await Promise.all([loadMyFaction(), torn('/faction/wars')]);
   const ranked = wars.wars && wars.wars.ranked;
-  if (!ranked || !ranked.factions) throw new Error('No ranked war right now. Enter an enemy faction ID in Setup to scout one anyway.');
-  const foe = ranked.factions.find((f) => f.id !== mine) || ranked.factions[0];
-  return { id: String(foe.id), name: foe.name || '' };
+  if (ranked && ranked.factions && ranked.factions.length === 2) {
+    const us = ranked.factions.find((f) => mine && f.id === mine.id) || ranked.factions[1];
+    const foe = ranked.factions.find((f) => f !== us);
+    war = { mine: us, foe, target: ranked.target, start: ranked.start, end: ranked.end, winner: ranked.winner, chains: (war && war.chains) || {} };
+  } else war = null;
+  if (S.factionId) return { id: String(S.factionId).trim(), name: '' };
+  if (!war) throw new Error('No ranked war right now. Enter an enemy faction ID in Setup to scout one anyway.');
+  return { id: String(war.foe.id), name: war.foe.name || '' };
+}
+async function loadChains() {
+  if (!war) return;
+  await Promise.all([war.mine, war.foe].map(async (f) => {
+    try { const c = (await torn('/faction/' + f.id + '/chain')).chain; if (c) war.chains[f.id] = { current: c.current, timeout: c.timeout, cooldown: c.cooldown, at: now() }; }
+    catch (e) { /* keep the count from the war record */ }
+  }));
+  renderWar();
+}
+const clock = (sec) => { sec = Math.max(0, Math.round(sec)); const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60; return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0'); };
+function chainText(f) {
+  const c = war.chains[f.id], t = now();
+  if (c && c.cooldown > t) return 'Chain <b>' + c.current.toLocaleString() + '</b> · cooldown ' + clock(c.cooldown - t);
+  if (c && c.current > 0) { const left = c.timeout - (t - c.at); return 'Chain <b>' + c.current.toLocaleString() + '</b> · <span class="' + (left < 90 ? 'hot' : '') + '">' + (left > 0 ? 'breaks in ' + clock(left) : 'timer out') + '</span>'; }
+  return f.chain > 0 ? 'Chain <b>' + f.chain.toLocaleString() + '</b>' : 'No chain';
+}
+function renderWar() {
+  const el = $('war');
+  if (!war || mode === 'none') { el.hidden = true; return; }
+  el.hidden = false;
+  const us = war.mine, foe = war.foe, t = now(), lead = Math.abs(us.score - foe.score), ahead = us.score >= foe.score;
+  const pct = war.target ? Math.min(100, (lead / war.target) * 100) : 0;
+  const state = war.winner ? (war.winner === us.id ? 'WON' : 'LOST') : war.start > t ? 'STARTS IN ' + clock(war.start - t) : 'LEAD TARGET';
+  el.innerHTML =
+    '<div class="wtop"><span class="foe">' + esc(foe.name) + '</span><span class="us">' + esc(us.name) + '</span></div>' +
+    '<div class="wmid"><b class="foe">' + foe.score.toLocaleString() + '</b>' +
+      '<div class="lead">' + state + '<div class="bar"><i class="' + (ahead ? '' : 'foe') + '" style="width:' + pct.toFixed(1) + '%"></i></div>' +
+      '<b class="' + (ahead ? 'us' : 'foe') + '">' + lead.toLocaleString() + '</b> / ' + (war.target || 0).toLocaleString() + '</div>' +
+      '<b class="us">' + us.score.toLocaleString() + '</b></div>' +
+    '<div class="wbot"><span>' + chainText(foe) + '</span><span>' + chainText(us) + '</span></div>';
 }
 // Torn member -> table row
 function fromTorn(m) {
@@ -84,10 +124,10 @@ function fromTorn(m) {
 }
 const memberList = (j) => (Array.isArray(j.members) ? j.members : Object.entries(j.members || {}).map(([id, m]) => Object.assign({ id: Number(id) }, m)));
 async function loadAllies() {
-  const basic = (await torn('/faction/basic')).basic || {};
-  if (!basic.id) throw new Error('Could not work out which faction you are in.');
-  allies = memberList(await torn(`/faction/${basic.id}/members`)).map(fromTorn);
-  allyName = basic.name || 'My faction';
+  const mine = await loadMyFaction();
+  if (!mine) throw new Error('Could not work out which faction you are in.');
+  allies = memberList(await torn('/faction/' + mine.id + '/members')).map(fromTorn);
+  allyName = mine.name;
 }
 function ingest(members, name) { // also used for testing
   rows = members.map(fromTorn); mode = 'live'; enemyName = name; lastLoad = now(); render();
@@ -121,6 +161,7 @@ async function refresh() {
     if (!S.keyOk) { S.keyOk = true; save(); syncSetup(false); }
     if (S.showAllies) await loadAllies();
     ingest(members, foe.name || `Faction ${foe.id}`);
+    loadChains();
     await loadEstimates();
   } catch (e) {
     if (/Torn API/.test(e.message) && /code (1|2|10|13|16|18)\)/.test(e.message)) { S.keyOk = false; save(); syncSetup(true); }
@@ -156,6 +197,9 @@ function loadDemo() {
   // Negative ids: these people do not exist, so nothing links out to a real Torn profile.
   rows = Array.from({ length: 46 }, (_, i) => member(-(i + 1))).map(fromTorn);
   allies = Array.from({ length: 38 }, (_, i) => member(-(1001 + i))).map(fromTorn);
+  const fs1 = int(4000, 20000), fs2 = int(4000, 20000);
+  war = { mine: { id: -1, name: 'Demo team', score: fs1, chain: 0 }, foe: { id: -2, name: 'Demo faction', score: fs2, chain: 0 }, target: int(9000, 16000), start: t - 3600 * int(2, 40), end: null, winner: null,
+    chains: { [-1]: { current: int(25, 900), timeout: int(40, 290), cooldown: 0, at: t }, [-2]: Math.random() < 0.5 ? { current: int(10, 400), timeout: int(40, 290), cooldown: 0, at: t } : { current: int(100, 500), timeout: 0, cooldown: t + int(300, 3000), at: t } } };
   enemyName = 'Demo faction'; allyName = 'Demo team'; mode = 'demo'; lastLoad = t;
   render();
 }
@@ -216,6 +260,20 @@ function estInfo(r) {
   const tag = age < 3600 ? Math.max(1, Math.round(age / 60)) + 'm' : age < 172800 ? Math.round(age / 3600) + 'h' : d < 365 ? Math.round(d) + 'd' : (d / 365).toFixed(1) + 'y';
   return { tag, cls: d > 90 ? 'old2' : d > 30 ? 'old1' : '', tip: name + ', last updated ' + tag + ' ago (' + new Date(r.updated * 1000).toLocaleDateString() + '). An estimate, not an exact figure.' };
 }
+const ACT_RANK = { Online: 1, Idle: 2, Offline: 3 }; // sort order for last action; anything else is 4
+// Second sort, applied to matching players only.
+const THEN = [
+  { id: 'weak', label: 'Est. stats, weakest first', cmp: (a, z) => (a.total || Infinity) - (z.total || Infinity) },
+  { id: 'strong', label: 'Est. stats, strongest first', cmp: (a, z) => (z.total || -1) - (a.total || -1) },
+  { id: 'ff', label: 'Fair fight, highest first', cmp: (a, z) => (z.ff || -1) - (a.ff || -1) },
+  { id: 'timer', label: 'Timer, soonest first', cmp: (a, z) => (a.left == null ? Infinity : a.left) - (z.left == null ? Infinity : z.left) },
+  { id: 'act', label: 'Last action: online, idle, offline', cmp: (a, z) => (ACT_RANK[a.act] || 4) - (ACT_RANK[z.act] || 4) || (z.actTs || 0) - (a.actTs || 0) },
+  { id: 'quiet', label: 'Last action, longest ago first', cmp: (a, z) => (ACT_RANK[z.act] || 4) - (ACT_RANK[a.act] || 4) || (a.actTs || 0) - (z.actTs || 0) },
+  { id: 'status', label: 'Status', cmp: (a, z) => a.status.localeCompare(z.status) },
+  { id: 'loc', label: 'Location', cmp: (a, z) => placeName(a.loc).localeCompare(placeName(z.loc)) },
+  { id: 'level', label: 'Level, lowest first', cmp: (a, z) => (a.level || 0) - (z.level || 0) },
+  { id: 'name', label: 'Name', cmp: (a, z) => a.name.localeCompare(z.name) },
+];
 const COLS = [
   { key: 'name', label: 'Player', val: (r) => r.name.toLowerCase() },
   { key: 'level', label: 'Lvl', val: (r) => r.level },
@@ -225,7 +283,7 @@ const COLS = [
   { key: 'total', label: 'Est. stats (FFS)', filter: 'num', val: (r) => (r.total == null ? Infinity : r.total) },
   { key: 'beat', label: 'Can beat', filter: 'set', val: (r) => r.beat },
   { key: 'ff', label: 'FF', val: (r) => (r.ff == null ? -1 : r.ff) },
-  { key: 'act', label: 'Last action', filter: 'set', val: (r) => r.act },
+  { key: 'act', label: 'Last action', filter: 'set', val: (r) => r.act, sortVal: (r) => (ACT_RANK[r.act] || 4) * 1e11 - (r.actTs || 0) },
   { key: 'link', label: 'Torn', nosort: true },
 ];
 // ally = true checks one of our own players: stat filters (can beat, % of my stats) do not apply to them.
@@ -268,6 +326,7 @@ function render() {
   const FUNNEL = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2h13l-5 6.2V14l-3-1.6V8.2z"/></svg>';
   $('head').innerHTML = COLS.map((c) => `<th class="${sort.key === c.key ? 'sorted' : ''}"><div class="th"><span class="lbl"${c.nosort ? '' : ` data-sort="${c.key}"`}>${c.label}${sort.key === c.key ? `<span class="arr">${sort.dir > 0 ? '▲' : '▼'}</span>` : ''}</span>${c.filter ? `<button data-filter="${c.key}" class="${filterActive(c) ? 'on' : ''}" title="Filter" aria-label="Filter ${c.label}">${FUNNEL}</button>` : ''}</div></th>`).join('');
 
+  renderWar();
   $('ffsBox').hidden = !(needFfs && mode === 'live');
   const b = $('banner');
   $('goMsg').textContent = problem || (mode === 'live' ? 'Loaded — the table below is live.' : 'Everything you type here is saved in this browser automatically.');
@@ -279,12 +338,13 @@ function render() {
 
   const all = rows.map(decorate);
   const col = COLS.find((c) => c.key === sort.key);
-  const order = (a, z) => {
-    const x = col.val(a), y = col.val(z);
-    return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || (a.total || Infinity) - (z.total || Infinity);
+  const weak = THEN[0].cmp, then = (THEN.find((t) => t.id === S.then) || THEN[0]).cmp, key = col.sortVal || col.val;
+  const sorter = (tie) => (a, z) => {
+    const x = key(a), y = key(z);
+    return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || tie(a, z) || weak(a, z);
   };
   // Everyone stays listed: matches on top, a blank gap, then the rest greyed out.
-  const shown = all.filter((r) => passes(r)).sort(order), rest = all.filter((r) => !passes(r)).sort(order);
+  const shown = all.filter((r) => passes(r)).sort(sorter(then)), rest = all.filter((r) => !passes(r)).sort(sorter(weak));
   $('body').innerHTML =
     (shown.map((r) => rowHtml(r)).join('') || '<tr><td class="empty" colspan="10">Nobody matches these filters.</td></tr>') +
     (rest.length ? '<tr class="gap" aria-hidden="true"><td colspan="10"></td></tr>' + rest.map((r) => rowHtml(r, true)).join('') : '');
@@ -410,6 +470,7 @@ function readForm() {
   save();
 }
 let refetch = null, loading = false;
+setInterval(() => { if (war && !document.hidden) renderWar(); }, 1000); // chain clocks tick every second
 function schedule() {
   clearInterval(timer); clearInterval(refetch);
   // Redraw every 15s so timers keep counting down between fetches.
@@ -430,6 +491,9 @@ $('allies').onclick = () => {
   S.showAllies = !S.showAllies; save(); render();
   if (S.showAllies && mode === 'live' && !allies.length) loadAllies().then(loadEstimates).catch((e) => { problem = e.message; render(); });
 };
+$('then').innerHTML = THEN.map((t) => '<option value="' + t.id + '">' + t.label + '</option>').join('');
+$('then').value = THEN.some((t) => t.id === S.then) ? S.then : 'weak';
+$('then').onchange = () => { S.then = $('then').value; save(); render(); };
 $('clear').onclick = () => { Object.assign(F, { loc: null, status: null, beat: null, act: null, maxPct: null, hideUnknown: false, hospWithin: null }); render(); };
 $('head').addEventListener('click', (e) => {
   const fb = e.target.closest('[data-filter]'), sb = e.target.closest('[data-sort]');
