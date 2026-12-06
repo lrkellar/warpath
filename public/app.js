@@ -122,7 +122,7 @@ function fromTorn(m) {
   const rawAct = String((m.last_action && m.last_action.status) || '').trim().toLowerCase();
   const act = rawAct === 'online' ? 'Online' : rawAct === 'idle' ? 'Idle' : rawAct === 'offline' ? 'Offline' : '?';
   return { id: Number(m.id), name: String(m.name || m.id), level: Number(m.level) || 0, loc, status, until: Number(until) || null, from: w.from || null,
-    act, actTs: Number(m.last_action && m.last_action.timestamp) || 0, rev: REVIVES[String(m.revive_setting || '').toLowerCase()] || '?' };
+    act, actTs: Number(m.last_action && m.last_action.timestamp) || 0, rev: REVIVES[String(m.revive_setting || '').toLowerCase()] || (m.is_revivable === true ? 'On' : m.is_revivable === false ? 'Off' : '?') };
 }
 const memberList = (j) => (Array.isArray(j.members) ? j.members : Object.entries(j.members || {}).map(([id, m]) => Object.assign({ id: Number(id) }, m)));
 async function loadAllies() {
@@ -307,7 +307,7 @@ function rowHtml(r, dim) {
   const ago = r.actTs ? ` <span class="muted">${dur(now() - r.actTs)} ago</span>` : '';
   return `<tr${dim ? ' class="dim"' : ''}>
     <td>${r.id > 0 ? `<a href="https://www.torn.com/profiles.php?XID=${r.id}" target="_blank" rel="noopener">${esc(r.name)}</a> <span class="muted">[${r.id}]</span>` : esc(r.name)}</td>
-    <td>${r.level || ''}</td><td>${where}</td><td class="st st-${esc(r.status.split(' ')[0])}">${esc(r.status)}</td><td>${timer}</td><td class="rv-${r.rev === '?' ? 'unknown' : esc(r.rev.split(' ')[0])}" title="${r.rev === 'Off' ? 'Revives off: nobody can revive this player' : r.rev === 'Faction only' ? 'Only their friends and faction can revive them' : r.rev === 'On' ? 'Anyone can revive this player' : 'Torn did not report a revive setting'}">${esc(r.rev)}</td>
+    <td>${r.level || ''}</td><td>${where}</td><td class="st st-${esc(r.status.split(' ')[0])}">${esc(r.status)}</td><td>${timer}</td><td class="rv-${r.rev === '?' ? 'unknown' : esc(r.rev.split(' ')[0])}" title="${r.rev === 'Off' ? 'You cannot revive this player: revives are off, or limited to their own friends and faction' : r.rev === 'Faction only' ? 'Only their friends and faction can revive them' : r.rev === 'On' ? 'Anyone can revive this player' : 'Torn did not report a revive setting'}">${esc(r.rev)}</td>
     <td>${est}</td><td class="${r.beat}">${r.beat}</td><td>${r.ff ? r.ff.toFixed(2) : '—'}</td>
     <td><span class="dot ${esc(r.act)}"></span>${esc(r.act)}${ago}</td>
     <td>${r.id > 0 ? `<a href="https://www.torn.com/profiles.php?XID=${r.id}" target="_blank" rel="noopener">Profile</a> · <a href="https://www.torn.com/loader.php?sid=attack&user2ID=${r.id}" target="_blank" rel="noopener">Attack</a>` : '<span class="muted">demo</span>'}</td>
