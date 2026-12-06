@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RW Target Finder</title>
+<meta name="description" content="Torn ranked-war target finder: enemies you can beat, by location.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1b2a'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23f2695c' stroke-width='2.5'/%3E%3Cpath d='M16 4v7M16 21v7M4 16h7M21 16h7' stroke='%23f2695c' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%232196f3'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #121212; --panel: #1c1c1c; --panel2: #262626; --line: #353535;
+    --text: #e8e8e8; --dim: #8e949a; --accent: #2196f3;
+    --good: #5fd07a; --warn: #f0b84a; --bad: #f2695c; --even: #b9a6f5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "DM Mono", ui-monospace, Consolas, monospace; }
+  header.hero { position: relative; overflow: hidden; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 20px 28px; min-height: 124px;
+    background: linear-gradient(115deg, #0b1724 0%, #10263b 55%, #1b1626 100%); border-bottom: 1px solid #2c3d50; }
+  .hero .art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .hero > div { position: relative; z-index: 1; }
+  .heroText { flex: 1 1 320px; min-width: 0; }
+  h1 { font-size: 27px; line-height: 1.1; margin: 0 0 4px; color: #fff; font-weight: 700; letter-spacing: -.01em; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .tag { margin: 0 0 6px; color: #b9c6d3; font-size: 13.5px; }
+  .heroActions { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  .hero button { background: rgba(10,18,28,.75); border-color: #3a4c60; } .hero button.primary { background: var(--accent); border-color: var(--accent); }
+  .hero label.chk { color: #c9d4de; }
+  .keyuse { border-collapse: collapse; width: auto; min-width: 0; table-layout: auto; font-size: 12px; }
+  .keyuse th, .keyuse td { border: 1px solid var(--line); padding: 4px 9px; color: var(--dim); white-space: normal; font-size: 12px; }
+  .keyuse th { color: var(--text); font-weight: 500; text-transform: none; letter-spacing: 0; background: var(--panel2); position: static; }
+  footer { max-width: 1180px; margin: -60px auto 0; padding: 0 20px 24px; color: #6f7780; font-size: 11.5px; }
+  footer a { color: #8fa3b5; }
+  .sp { flex: 1; }
+  #status { color: #8fb4d6; font-size: 12.5px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px 20px 80px; }
+  button, select, input { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+  label input { color: var(--text); font-size: 14px; text-transform: none; letter-spacing: 0; }
+  label.chk { flex-direction: row; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-size: 13px; }
+  details.settings { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; }
+  details.settings > summary { padding: 10px 14px; cursor: pointer; }
+  .settings .body { padding: 2px 14px 14px; display: grid; gap: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+  .hint { color: var(--dim); font-size: 12.5px; margin: 0; }
+  #banner { border: 1px solid #6b5a2f; background: #26221a; color: var(--warn); border-radius: 8px; padding: 9px 12px; margin-bottom: 14px; font-size: 13px; }
+  #places { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .place { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; background: var(--panel); border: 1px solid var(--line); }
+  .place b { color: var(--good); font-weight: 500; }
+  .place.on { border-color: var(--accent); background: #14283a; }
+  .place .x { color: var(--bad); }
+  #bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; color: var(--dim); font-size: 12.5px; }
+  /* Fixed box: same height and column widths whatever the filters are. */
+  .tablewrap { height: calc(100vh - 330px); min-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table { width: 100%; min-width: 1120px; border-collapse: collapse; table-layout: fixed; }
+  td { overflow: hidden; text-overflow: ellipsis; }
+  #head #head th:nth-child(1) { width: 19%; } #head th:nth-child(2) { width: 5%; } #head th:nth-child(3) { width: 13%; } #head th:nth-child(4) { width: 10%; } #head th:nth-child(5) { width: 10%; }
+  #head #head th:nth-child(6) { width: 15%; } #head th:nth-child(7) { width: 9%; } #head th:nth-child(8) { width: 5%; } #head th:nth-child(9) { width: 14%; }
+  tr.dim td { opacity: .32; } tr.dim:hover td { opacity: .7; }
+  tr.gap td { height: 62px; border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); background: var(--bg); }
+  tr.gap:hover { background: none; }
+  #gear { font-size: 18px; line-height: 1; padding: 4px 9px; } #gear[aria-expanded=true] { border-color: var(--accent); color: var(--accent); }
+  #places { min-height: 30px; }
+  #split { display: flex; gap: 12px; align-items: flex-start; }
+  #split > .tablewrap { flex: 1 1 0; min-width: 0; }
+  #split > #allyBox { flex: 0 0 250px; }
+  #allyBox[hidden] { display: none; }
+  body.wide main { max-width: 1720px; }
+  @media (max-width: 1150px) { #split { flex-wrap: wrap; } #split > #allyBox { flex-basis: 100%; } }
+  .allyHead { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; gap: 8px; padding: 11px 12px 9px; background: #2b3644; border-bottom: 2px solid var(--accent); color: #f1f4f7; font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: .09em; }
+  #allyNote { color: #c3ccd5; font-weight: 400; letter-spacing: 0; text-transform: none; }
+  .mate { display: grid; grid-template-columns: 10px 1fr auto; gap: 1px 9px; align-items: center; padding: 7px 12px; border-bottom: 1px solid #2a2a2a; border-left: 3px solid #4a5560; }
+  .mate.Online { border-left-color: var(--good); } .mate.Idle { border-left-color: var(--warn); }
+  .mate .dot { margin: 0; width: 9px; height: 9px; }
+  .mate a { color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mate a:hover { text-decoration: underline; }
+  .mate .bs { font-weight: 700; font-size: 14px; }
+  .mate .sub { grid-column: 2 / -1; color: var(--dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mate.Offline a, .mate.Offline .bs { color: #9aa3ab; }
+  .mate .hosp { color: var(--bad); }
+  .grp { display: flex; justify-content: space-between; padding: 6px 12px; background: #20262d; border-bottom: 1px solid var(--line); color: #c3ccd5; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #2a2a2a; font-size: 13px; white-space: nowrap; }
+  thead th { z-index: 2; position: sticky; top: 0; padding: 0; background: #2b3644; border-bottom: 2px solid var(--accent); border-right: 1px solid #4a596b; box-shadow: inset 0 1px 0 #3d4b5c; }
+  thead th:last-child { border-right: 0; }
+  tbody td { border-right: 1px solid #1f1f1f; } tbody td:last-child { border-right: 0; }
+  .th { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 11px 10px 9px; }
+  .th .lbl { color: #f1f4f7; font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: .09em; cursor: pointer; user-select: none; }
+  .th .lbl:hover { color: #fff; }
+  .th .arr { color: #fff; margin-left: 5px; font-size: 9px; }
+  th.sorted { background: #1d5d94; }
+  th.sorted .lbl { color: #fff; }
+  .th button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: rgba(0,0,0,.25); color: #c3ccd5; }
+  .th button:hover { background: rgba(0,0,0,.5); color: #fff; }
+  .th button.on { background: #fff; color: #1d5d94; }
+  .th svg { width: 12px; height: 12px; pointer-events: none; }
+  tbody tr:hover { background: #1f1f1f; }
+  td a { color: #6db9ff; }
+  .muted { color: var(--dim); }
+  .Yes { color: var(--good); } .No { color: var(--bad); } .Toss-up { color: var(--even); } .Unknown { color: var(--dim); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #5d676f; }
+  .dot.Online { background: var(--good); } .dot.Idle { background: var(--warn); }
+  .est { cursor: pointer; border-bottom: 1px dotted var(--dim); }
+  #pop { position: absolute; z-index: 20; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 10px; min-width: 220px; max-height: 420px; overflow: auto; box-shadow: 0 8px 24px rgba(0,0,0,.6); display: grid; gap: 6px; }
+  #pop .row { display: flex; gap: 6px; }
+  #pop .row button { flex: 1; font-size: 12px; }
+  #pop hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 2px 0; }
+  #pop label.chk span { color: var(--dim); margin-left: auto; padding-left: 14px; }
+  #pop input[type=number] { width: 80px; }
+  .empty { color: var(--dim); padding: 18px; text-align: center; }
+
+  /* ===== Torn dark-mode look, taken from the faction page ===== */
+  :root { --bg: #182028; --panel: #333; --panel2: #444; --line: #222; --text: #ddd; --dim: #9a9a9a; --accent: #74c0fc;
+    --good: #8abf38; --warn: #f0a83a; --bad: #e9695f; --even: #b79cf0; --olive: repeating-linear-gradient(90deg, #627e0d, #627e0d 2px, #6e8820 0, #6e8820 4px); --head: linear-gradient(#555 0%, #333 100%); }
+  body { font: 13px/1.4 Arial, Helvetica, sans-serif; }
+  main, footer { max-width: 1180px; }
+  button, select, input { background: #000; border: 1px solid #444; border-radius: 5px; color: #ddd; }
+  button { background: linear-gradient(#5a5a5a, #333); border-color: #111; font-weight: 700; text-shadow: 0 1px 0 #000; }
+  button:hover { background: linear-gradient(#6a6a6a, #3d3d3d); border-color: #111; color: #fff; }
+  button.primary { background: var(--olive); border-color: #3f520a; color: #fff; text-shadow: 1px 1px 2px rgba(0,0,0,.65); }
+  button.primary:hover { background: var(--olive); filter: brightness(1.15); }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid #8abf38; }
+  label { color: #bbb; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; }
+  /* hero in faction colours */
+  header.hero { background: linear-gradient(115deg, #0d0d10 0%, #17131d 55%, #101510 100%); border-bottom: 1px solid #000; box-shadow: inset 0 -3px 0 #627e0d; }
+  .kicker { margin: 0 0 2px; color: #b98cf0; font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; }
+  h1 { font-family: Impact, "Arial Narrow Bold", "Haettenschweiler", "Arial Black", sans-serif; font-weight: 400; font-size: 34px; letter-spacing: .04em; text-transform: uppercase; margin: 0;
+    background: linear-gradient(#fff 10%, #c9c9d1 50%, #8d8d98 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 #000); }
+  h1 em { background: linear-gradient(#c9a2ff, #8e3fd1); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .bars { display: flex; gap: 6px; margin: 5px 0 7px; } .bars i { display: block; height: 3px; width: 86px; background: #7fb21e; } .bars i + i { background: #8e3fd1; width: 150px; }
+  .tag { color: #c4c4cc; font-size: 13px; }
+  #status { color: #9ccc2e; font-size: 12px; }
+  .hero button { background: linear-gradient(#5a5a5a, #333); border-color: #111; } .hero button.primary { background: var(--olive); border-color: #3f520a; }
+  #gear[aria-expanded=true] { color: #9ccc2e; border-color: #111; }
+  /* panels with Torn's striped green title bar */
+  details.settings { background: #333; border: 0; border-radius: 5px; box-shadow: 0 1px 0 #000; }
+  details.settings > summary { background: var(--olive); color: #fff; font-size: 13px; text-shadow: 1px 1px 2px rgba(0,0,0,.65); border-radius: 5px 5px 0 0; padding: 7px 10px; }
+  .settings .body { padding-top: 12px; }
+  .hint { color: #aaa; font-size: 12px; } .hint a, td a { color: var(--accent); }
+  #banner { border: 1px solid #000; background: #3a3320; color: #f0c466; border-radius: 5px; }
+  .place { background: var(--head); border: 1px solid #111; border-radius: 5px; font-weight: 400; text-shadow: none; color: #ddd; }
+  .place:hover { background: linear-gradient(#666, #3d3d3d); }
+  .place.on { background: var(--olive); border-color: #3f520a; color: #fff; } .place.on b { color: #fff; } .place.on .x { color: #ffd0cb; }
+  #bar { color: #aaa; font-size: 12px; }
+  /* tables */
+  .tablewrap { background: #333; border: 1px solid #111; border-radius: 5px; }
+  th, td { font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid #222; }
+  tbody td { border-right: 1px solid #2b2b2b; box-shadow: inset 0 1px 0 #3c3c3c; }
+  tbody tr:hover { background: #3b3b3b; }
+  thead th { background: var(--head); border-bottom: 1px solid #111; border-right: 1px solid #222; box-shadow: inset 1px 0 0 #5e5e5e, inset 0 1px 0 #6a6a6a; }
+  .th { padding: 9px 10px 8px; }
+  .th .lbl { color: #ddd; font-weight: 700; font-size: 12px; text-transform: none; letter-spacing: 0; text-shadow: 0 1px 0 #000; }
+  .th .arr { color: #9ccc2e; }
+  th.sorted { background: linear-gradient(#666 0%, #3d3d3d 100%); box-shadow: inset 1px 0 0 #5e5e5e, inset 0 1px 0 #777, inset 0 -3px 0 #7fb21e; }
+  .th button { background: #222; color: #bbb; border: 1px solid #111; text-shadow: none; }
+  .th button:hover { background: #111; color: #fff; }
+  .th button.on { background: var(--olive); color: #fff; border-color: #3f520a; }
+  tr.gap td { background: var(--bg); border-top: 1px solid #111; border-bottom: 1px solid #111; box-shadow: none; }
+  .st-Hospital { color: #e9695f; } .st-Okay { color: #8abf38; } .st-Flying, .st-Returning, .st-Abroad { color: #5fc8e8; } .st-Jail, .st-Federal { color: #f0a83a; }
+  .Yes { color: #8abf38; font-weight: 700; } .No { color: #e9695f; } .Toss-up { color: #b79cf0; }
+  .dot { background: #777; box-shadow: inset 0 0 0 1px rgba(0,0,0,.4); } .dot.Online { background: #8abf38; } .dot.Idle { background: #f0a83a; }
+  /* my faction panel */
+  .allyHead { background: var(--olive); border-bottom: 1px solid #111; color: #fff; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; text-shadow: 1px 1px 2px rgba(0,0,0,.65); padding: 7px 10px; }
+  #allyNote { color: #eef3dc; }
+  .grp { background: var(--head); border-bottom: 1px solid #111; color: #ddd; font-weight: 700; font-size: 11.5px; text-transform: none; letter-spacing: 0; box-shadow: inset 0 1px 0 #6a6a6a; }
+  .mate { border-bottom: 1px solid #222; box-shadow: inset 0 1px 0 #3c3c3c; border-left-color: #666; }
+  .mate.Online { border-left-color: #8abf38; } .mate.Idle { border-left-color: #f0a83a; }
+  .mate a { color: var(--accent); } .mate.Offline a { color: #8fb0c9; } .mate .bs { color: #fff; } .mate.Offline .bs { color: #aaa; }
+  #pop { background: #333; border: 1px solid #000; border-radius: 5px; box-shadow: 0 8px 24px rgba(0,0,0,.7), inset 0 1px 0 #555; }
+  #pop label { font-weight: 400; }
+  .keyuse th { background: var(--head); } .keyuse th, .keyuse td { border-color: #222; }
+  footer { color: #7d8791; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <svg class="art" viewBox="0 0 1200 140" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <defs>
+      <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#9a9aa8" opacity=".22"/></pattern>
+      <linearGradient id="fade" x1="0" x2="1"><stop offset="0" stop-color="#0d0d10" stop-opacity="1"/><stop offset=".42" stop-color="#0d0d10" stop-opacity=".75"/><stop offset=".75" stop-color="#0d0d10" stop-opacity="0"/></linearGradient>
+      <linearGradient id="arc" x1="0" x2="1"><stop offset="0" stop-color="#8e3fd1" stop-opacity=".25"/><stop offset="1" stop-color="#9ccc2e" stop-opacity=".95"/></linearGradient>
+    </defs>
+    <rect width="1200" height="140" fill="url(#dots)"/>
+    <!-- flight arcs from home to destinations -->
+    <g fill="none" stroke="url(#arc)" stroke-width="1.6" stroke-dasharray="5 5">
+      <path d="M640 104 Q 760 -10 905 42"/><path d="M640 104 Q 860 10 1085 78"/><path d="M640 104 Q 720 40 800 96"/>
+      <path d="M640 104 Q 900 -40 1160 30"/><path d="M640 104 Q 560 20 470 58"/>
+    </g>
+    <g fill="#d9d9e2"><circle cx="640" cy="104" r="5"/><circle cx="800" cy="96" r="3.5"/><circle cx="1085" cy="78" r="3.5"/><circle cx="1160" cy="30" r="3.5"/><circle cx="470" cy="58" r="3.5"/></g>
+    <circle cx="640" cy="104" r="11" fill="none" stroke="#8e3fd1" stroke-opacity=".8"/>
+    <!-- plane on its way -->
+    <path d="M0 -7 L4 6 L0 3 L-4 6 Z" fill="#fff" transform="translate(772 30) rotate(72)"/>
+    <!-- the target -->
+    <g stroke="#f2695c" stroke-width="2.2" fill="none"><circle cx="905" cy="42" r="15"/><circle cx="905" cy="42" r="7" stroke-opacity=".6"/><path d="M905 19v12M905 53v12M882 42h12M916 42h12"/></g>
+    <circle cx="905" cy="42" r="2.6" fill="#f2695c"/>
+    <rect width="1200" height="140" fill="url(#fade)"/>
+  </svg>
+  <div class="heroText">
+    <p class="kicker">The Rifle Elites &middot; War Room</p>
+    <h1>RW <em>Target</em> Finder</h1>
+    <div class="bars" aria-hidden="true"><i></i><i></i></div>
+    <p class="tag">Enemies you can beat, wherever they've flown — and who's there to back you up.</p>
+    <span id="status"></span>
+  </div>
+  <div class="heroActions">
+    <label class="chk"><input type="checkbox" id="auto"> Auto-refresh 30s</label>
+    <button id="refresh" class="primary">Refresh live</button>
+    <button id="snap">Sample data</button>
+    <button id="gear" title="Setup" aria-label="Setup" aria-expanded="false" hidden>&#9881;</button>
+  </div>
+</header>
+<main>
+  <details class="settings" id="settings" open>
+    <summary>Setup — keys, your stats, what counts as beatable</summary>
+    <div class="body">
+      <div class="grid">
+        <label>Torn API key (Limited) <input id="tornKey" type="password" autocomplete="off"></label>
+        <label>FF Scouter key <input id="ffsKey" type="password" autocomplete="off" placeholder="blank = same as Torn key"></label>
+        <label>Enemy faction ID <input id="factionId" inputmode="numeric" placeholder="blank = current ranked war"></label>
+      </div>
+      <div class="grid">
+        <label>Strength <input id="strength" inputmode="decimal" placeholder="e.g. 250m"></label>
+        <label>Defense <input id="defense" inputmode="decimal"></label>
+        <label>Speed <input id="speed" inputmode="decimal"></label>
+        <label>Dexterity <input id="dexterity" inputmode="decimal"></label>
+        <button id="loadStats">Load my stats from Torn</button>
+      </div>
+      <div class="grid">
+        <label>Can beat: up to % of my total <input id="beatPct" type="number" min="5" max="500" step="5"></label>
+        <label>Can't beat: % of my total or more <input id="threatPct" type="number" min="5" max="1000" step="5"></label>
+        <span class="hint" id="mySummary"></span>
+      </div>
+      <div><button id="go" class="primary">Save and load live data</button> <span class="hint" id="goMsg">Everything you type here is saved in this browser automatically.</span></div>
+      <p class="hint">One Limited key does everything: enemy locations and hospital timers, your own stats, and (if that key is registered with FF Scouter) estimated enemy stats. Your key goes straight from this page to api.torn.com and ffscouter.com and nowhere else.</p>
+      <table class="keyuse" aria-label="How your API key is used">
+        <tr><th>Data storage</th><th>Data sharing</th><th>Purpose of use</th><th>Key storage &amp; sharing</th><th>Key access level</th></tr>
+        <tr><td>Only in this browser</td><td>Nobody</td><td>Ranked-war target finding</td><td>Stored in this browser's local storage; not shared</td><td>Limited (Public works without your own stats or FF Scouter)</td></tr>
+      </table>
+    </div>
+  </details>
+
+  <div id="banner" hidden></div>
+  <div id="places"></div>
+  <div id="bar"><span id="count"></span><button id="clear">Clear filters</button><span class="sp"></span><button id="allies" aria-pressed="false">Show the team</button></div>
+  <div id="split">
+  <div class="tablewrap">
+    <table>
+      <thead><tr id="head"></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+  </div>
+  <aside class="tablewrap" id="allyBox" hidden aria-label="The Team">
+    <div class="allyHead"><span id="allyTitle">The Team</span><span id="allyNote"></span></div>
+    <div id="allyBody"></div>
+  </aside>
+  </div>
+</main>
+<footer>Unofficial fan tool, not affiliated with Torn. Data: <a href="https://www.torn.com/api.html" target="_blank" rel="noopener">Torn API</a> and <a href="https://ffscouter.com" target="_blank" rel="noopener">FF Scouter</a>. Stat figures are estimates.</footer>
+<script src="logic.js"></script>
+<script src="snapshot.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

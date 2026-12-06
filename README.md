@@ -1,0 +1,24 @@
+# RW Target Finder (Torn ranked wars)
+
+One filterable table of the enemy faction: location, hospital status and timer, FF Scouter
+estimated stats against yours, "can beat", last action, and profile / attack links, plus a
+side panel of your own faction members in the same place.
+
+Unofficial fan tool. It runs entirely in the browser: your Torn key goes straight from the page
+to api.torn.com and ffscouter.com, and is stored only in that browser.
+
+## Share it
+`docs/index.html` is the whole app in one file (rebuild it with `node build.js` after changes).
+- **Send the file** – a teammate can open it by double-clicking; no install.
+- **GitHub Pages** – push this folder to a public repo, then Settings → Pages → Deploy from a branch → `main` / `/docs`.
+
+## Run locally while developing
+Double-click `start.bat`, or run `node server.js` and open http://localhost:8787 (Node 18+).
+
+## Use
+- Paste a Torn **Limited** API key in Setup and press *Save and load live data*. Leave the faction ID blank
+  to use your current ranked-war opponent. The same key is used for FF Scouter (it must be registered at ffscouter.com).
+- Click the funnel on a column header for Excel-style filters. Example: Location = Japan, Can beat = Yes.
+- Matches stay on top; the rest of the faction is greyed out below a gap.
+- *Show the team* (or *Show local team* once a location is picked) lists your own members under the same location / status / activity filters.
+- *Sample data* loads enemy travellers recorded once from RWARFF's travel feed, to look around without a key.
