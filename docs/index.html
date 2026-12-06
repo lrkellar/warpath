@@ -202,6 +202,14 @@
   #thenDir { padding: 2px 8px; height: 24px; min-width: 104px; font-size: 11.5px; }
   .th .arr2 { color: #c9a6ff; margin-left: 5px; font-size: 9px; white-space: nowrap; }
   .rv-On { color: #8abf38; } .rv-Faction { color: #f0a83a; } .rv-Off { color: #e9695f; font-weight: 700; } .rv-unknown { color: #888; }
+  /* header as three columns so the war box sits on the page's centre line */
+  header.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 470px) minmax(0, 1fr); }
+  .hero > .heroText { grid-column: 1; } .hero > #war { grid-column: 2; min-width: 0; width: 100%; } .hero > .heroActions { grid-column: 3; justify-content: flex-end; }
+  @media (max-width: 1180px) { header.hero { grid-template-columns: minmax(0, 1fr) auto; } .hero > .heroActions { grid-column: 2; } .hero > #war { grid-column: 1 / -1; grid-row: 2; justify-self: center; max-width: 470px; } }
+  @media (max-width: 640px) { header.hero { grid-template-columns: minmax(0, 1fr); } .hero > .heroActions { grid-column: 1; justify-content: flex-start; } }
+  .wburn { margin: 0 0 5px; padding: 4px 0; border-top: 1px solid #333; border-bottom: 1px solid #333; text-align: center; color: #aaa; font-size: 11.5px; line-height: 1.5; }
+  .wburn b { color: #fff; } .wburn .rate { color: #f0a83a; font-weight: 700; } .wburn .end { color: #c9a6ff; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .wburn .k { color: #9ccc2e; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-right: 4px; }
 </style>
 </head>
 <body>
@@ -583,7 +591,7 @@ async function resolveEnemy() {
   if (ranked && ranked.factions && ranked.factions.length === 2) {
     const us = ranked.factions.find((f) => mine && f.id === mine.id) || ranked.factions[1];
     const foe = ranked.factions.find((f) => f !== us);
-    war = { mine: us, foe, target: ranked.target, start: ranked.start, end: ranked.end, winner: ranked.winner, chains: (war && war.chains) || {} };
+    war = { id: ranked.war_id, mine: us, foe, target: ranked.target, start: ranked.start, end: ranked.end, winner: ranked.winner, chains: (war && war.chains) || {} };
   } else war = null;
   if (S.factionId) return { id: String(S.factionId).trim(), name: '' };
   if (!war) throw new Error('No ranked war right now. Enter an enemy faction ID in Setup to scout one anyway.');
@@ -597,12 +605,37 @@ async function loadChains() {
   }));
   renderWar();
 }
-const clock = (sec) => { sec = Math.max(0, Math.round(sec)); const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60; return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0'); };
+const clock = (sec) => { sec = Math.max(0, Math.round(sec)); if (sec >= 86400) return Math.floor(sec / 86400) + 'd ' + Math.floor((sec % 86400) / 3600) + 'h ' + Math.floor((sec % 3600) / 60) + 'm'; const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60; return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0'); };
 function chainText(f) {
   const c = war.chains[f.id], t = now();
   if (c && c.cooldown > t) return 'Chain <b>' + c.current.toLocaleString() + '</b> · cooldown ' + clock(c.cooldown - t);
   if (c && c.current > 0) { const left = c.timeout - (t - c.at); return 'Chain <b>' + c.current.toLocaleString() + '</b> · <span class="' + (left < 90 ? 'hot' : '') + '">' + (left > 0 ? 'breaks in ' + clock(left) : 'timer out') + '</span>'; }
   return f.chain > 0 ? 'Chain <b>' + f.chain.toLocaleString() + '</b>' : 'No chain';
+}
+// Torn's rule: if nobody has met the lead target 24 hours in, it drops by 1% of the ORIGINAL target every hour
+// (the same amount each time), so a war can last 123 hours at most. This works out the hourly amount and when
+// the falling target meets the current lead.
+function burn(t) {
+  const H = 3600, t0 = war.start + 24 * H, lead = Math.abs(war.mine.score - war.foe.score);
+  const drops = t >= t0 ? Math.min(100, Math.floor((t - t0) / H) + 1) : 0; // first drop lands at the 24 hour mark
+  const kept = mode === 'live' && S.warOrig && S.warOrig.id === war.id ? S.warOrig.target : 0;
+  let orig = war.target, est = false;
+  if (!drops) { if (mode === 'live' && war.id && !kept && war.target > 0) { S.warOrig = { id: war.id, target: war.target }; save(); } } // seen before any drop: this is the original
+  else if (kept) orig = kept;
+  else if (drops < 100) { orig = war.target / (1 - drops / 100); est = true; } // joined late: work back from the current target
+  const step = orig / 100;
+  const need = Math.max(0, Math.min(100, Math.ceil((1 - lead / orig) * 100 - 1e-9))); // drops needed before target <= lead
+  return { step, est, started: drops > 0, lead, next: t0 + drops * H, closeAt: need <= drops ? 0 : t0 + (need - 1) * H };
+}
+function burnHtml(t) {
+  if (!war.target || !war.start || war.winner || war.start > t) return '';
+  const b = burn(t), num = (n) => (n < 100 ? n.toFixed(1) : Math.round(n).toLocaleString());
+  const tip = 'If nobody has met the lead target 24 hours into the war, it drops by 1% of the original target every hour. The close-out time assumes the lead stays where it is now.' + (b.est ? ' The hourly amount is worked back from the current target, so it may be off by a point or two.' : '');
+  const when = b.closeAt ? new Date(b.closeAt * 1000).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  return '<div class="wburn" title="' + esc(tip) + '"><span class="k">Burn-down</span><span class="rate">' + (b.est ? '~' : '') + '−' + num(b.step) + ' / hr</span> (1% of original) · ' +
+    (b.started ? 'next drop in <b>' + clock(b.next - t) + '</b>' : 'starts in <b>' + clock(b.next - t) + '</b>') + '<br>' +
+    (b.closeAt ? 'Closes out in <span class="end">' + clock(b.closeAt - t) + '</span> at the current ' + b.lead.toLocaleString() + ' lead <span style="color:#888">(' + esc(when) + ')</span>'
+      : 'The lead has met the target — the war is closing out') + '</div>';
 }
 function renderWar() {
   const el = $('war');
@@ -616,7 +649,7 @@ function renderWar() {
     '<div class="wmid"><b class="foe">' + foe.score.toLocaleString() + '</b>' +
       '<div class="lead">' + state + '<div class="bar"><i class="' + (ahead ? '' : 'foe') + '" style="width:' + pct.toFixed(1) + '%"></i></div>' +
       '<b class="' + (ahead ? 'us' : 'foe') + '">' + lead.toLocaleString() + '</b> / ' + (war.target || 0).toLocaleString() + '</div>' +
-      '<b class="us">' + us.score.toLocaleString() + '</b></div>' +
+      '<b class="us">' + us.score.toLocaleString() + '</b></div>' + burnHtml(t) +
     '<div class="wbot"><span>' + chainText(foe) + '</span><span>' + chainText(us) + '</span></div>';
 }
 // Torn's revive setting, shortened for the table
@@ -712,7 +745,7 @@ function loadDemo() {
   rows = Array.from({ length: 46 }, (_, i) => member(-(i + 1))).map(fromTorn);
   allies = Array.from({ length: 38 }, (_, i) => member(-(1001 + i))).map(fromTorn);
   const fs1 = int(4000, 20000), fs2 = int(4000, 20000);
-  war = { mine: { id: -1, name: 'Demo team', score: fs1, chain: 0 }, foe: { id: -2, name: 'Demo faction', score: fs2, chain: 0 }, target: int(9000, 16000), start: t - 3600 * int(2, 40), end: null, winner: null,
+  war = { mine: { id: -1, name: 'Demo team', score: fs1, chain: 0 }, foe: { id: -2, name: 'Demo faction', score: fs2, chain: 0 }, target: int(9000, 16000), start: t - 60 * int(120, 3000), end: null, winner: null,
     chains: { [-1]: { current: int(25, 900), timeout: int(40, 290), cooldown: 0, at: t }, [-2]: Math.random() < 0.5 ? { current: int(10, 400), timeout: int(40, 290), cooldown: 0, at: t } : { current: int(100, 500), timeout: 0, cooldown: t + int(300, 3000), at: t } } };
   enemyName = 'Demo faction'; allyName = 'Demo team'; mode = 'demo'; lastLoad = t;
   render();
