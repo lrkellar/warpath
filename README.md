@@ -17,8 +17,9 @@ Double-click `start.bat`, or run `node server.js` and open http://localhost:8787
 
 ## Use
 - Paste a Torn **Limited** API key in Setup and press *Save and load live data*. Leave the faction ID blank
-  to use your current ranked-war opponent. The same key is used for FF Scouter (it must be registered at ffscouter.com).
+  to use your current ranked-war opponent. The same key is used for FF Scouter; if it is not registered there yet, the page offers a one-click registration.
 - Click the funnel on a column header for Excel-style filters. Example: Location = Japan, Can beat = Yes.
+- Stat figures are FF Scouter estimates (shown with ~). The tag beside each is its age (amber over 30 days, red over 90); hover for the source.
 - Matches stay on top; the rest of the faction is greyed out below a gap.
 - *Show the team* (or *Show local team* once a location is picked) lists your own members under the same location / status / activity filters.
 - Until someone unlocks and loads with a working key, the page shows a randomly generated demo faction.

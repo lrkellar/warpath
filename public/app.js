@@ -150,7 +150,7 @@ function loadDemo() {
     else if (roll < 0.81) { state = 'Jail'; description = 'In jail'; until = t + 60 * int(5, 120); }
     const a2 = Math.random(), act = a2 < 0.3 ? 'Online' : a2 < 0.45 ? 'Idle' : 'Offline';
     const seen = t - (act === 'Online' ? int(0, 120) : act === 'Idle' ? int(300, 1500) : int(1800, 86400));
-    if (Math.random() > 0.08) { const total = me * Math.pow(10, rnd(-1.3, 0.9)); demoEst[id] = { total, ff: Math.min(3, 1 + (8 / 3) * Math.sqrt(total / me)) }; }
+    if (Math.random() > 0.08) { const total = me * Math.pow(10, rnd(-1.3, 0.9)); demoEst[id] = { total, ff: Math.min(3, 1 + (8 / 3) * Math.sqrt(total / me)), source: Math.random() < 0.8 ? 'bss' : 'premium', updated: t - Math.floor(86400 * Math.pow(10, rnd(-1.5, 2.3))) }; }
     return { id, name: name(), level: int(15, 100), status: { state, description, until }, last_action: { status: act, timestamp: seen } };
   };
   // Negative ids: these people do not exist, so nothing links out to a real Torn profile.
@@ -161,20 +161,35 @@ function loadDemo() {
 }
 
 // ---------- data: FF Scouter ----------
+let needFfs = false; // true once FF Scouter says this key is not registered; stops us asking again every refresh
+async function registerFfs() {
+  const msg = (t) => { $('ffsMsg').textContent = t; };
+  if (!$('ffsAgree').checked) { msg('Tick the box first.'); return; }
+  $('ffsGo').disabled = true; msg('Registering…');
+  try {
+    const r = await fetch('https://ffscouter.com/api/v1/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: S.ffsKey || S.tornKey, agree_to_data_policy: true, signup_source: 'warpath' }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.success) throw new Error(j.error || 'HTTP ' + r.status);
+    needFfs = false; msg(''); $('ffsAgree').checked = false;
+    await loadEstimates();
+  } catch (e) { msg('FF Scouter would not register this key: ' + e.message); }
+  finally { $('ffsGo').disabled = false; }
+}
 async function loadEstimates() {
   const key = S.ffsKey || S.tornKey;
-  if (!key) { render(); return; }
+  if (!key || needFfs) { render(); return; }
   const t = now();
-  const need = rows.concat(allies).map((r) => r.id).filter((id) => !S.est[id] || t - S.est[id].fetched > EST_TTL);
+  const need = rows.concat(allies).map((r) => r.id).filter((id) => !S.est[id] || !('source' in S.est[id]) || t - S.est[id].fetched > EST_TTL);
   try {
     for (let i = 0; i < need.length; i += 200) {
       const r = await fetch(`https://ffscouter.com/api/v1/get-stats?key=${encodeURIComponent(key)}&targets=${need.slice(i, i + 200).join(',')}`);
       const j = await r.json().catch(() => null);
       if (!Array.isArray(j)) {
-        const why = j && j.code === 6 ? 'this key is not registered with FF Scouter (register it at ffscouter.com)' : (j && j.error) || 'HTTP ' + r.status;
-        throw new Error('FF Scouter: ' + why);
+        if (j && j.code === 6) { needFfs = true; render(); return; }
+        throw new Error('FF Scouter: ' + ((j && j.error) || 'HTTP ' + r.status));
       }
-      for (const p of j) S.est[p.player_id] = { total: p.bs_estimate || null, ff: p.fair_fight || null, updated: p.last_updated || null, fetched: t };
+      for (const p of j) S.est[p.player_id] = { total: p.bs_estimate || null, ff: p.fair_fight || null, updated: p.last_updated || null, source: p.source || null, fetched: t };
     }
     save(); render();
   } catch (e) { problem = e.message; render(); }
@@ -189,7 +204,17 @@ function decorate(r) {
   const pct = total && me ? (total / me) * 100 : null;
   let beat = 'Unknown';
   if (pct != null) beat = pct <= S.beatPct ? 'Yes' : pct >= S.threatPct ? 'No' : 'Toss-up';
-  return Object.assign({}, r, { total, pct, beat, ff: manual ? null : e && e.ff, src: manual ? 'typed in' : e && e.total ? 'FFS' : '', left: r.until ? r.until - now() : null });
+  return Object.assign({}, r, { total, pct, beat, ff: manual ? null : e && e.ff, src: manual ? 'typed in' : e && e.total ? 'FFS' : '', source: manual ? 'manual' : (e && e.source) || null, updated: manual ? null : (e && e.updated) || null, left: r.until ? r.until - now() : null });
+}
+// Every stat figure is an estimate: say where it came from and how old it is.
+const SOURCES = { bss: 'FF Scouter estimate', premium: 'FF Scouter premium estimate', spy: 'Spy report via FF Scouter', spies: 'Spy report via FF Scouter' };
+function estInfo(r) {
+  if (r.source === 'manual') return { tag: 'typed', cls: '', tip: 'Typed in by you on this device, not from FF Scouter.' };
+  const name = SOURCES[r.source] || 'FF Scouter estimate';
+  if (!r.updated) return { tag: 'age ?', cls: 'old1', tip: name + ', date unknown. An estimate, not an exact figure.' };
+  const age = Math.max(0, now() - r.updated), d = age / 86400;
+  const tag = age < 3600 ? Math.max(1, Math.round(age / 60)) + 'm' : age < 172800 ? Math.round(age / 3600) + 'h' : d < 365 ? Math.round(d) + 'd' : (d / 365).toFixed(1) + 'y';
+  return { tag, cls: d > 90 ? 'old2' : d > 30 ? 'old1' : '', tip: name + ', last updated ' + tag + ' ago (' + new Date(r.updated * 1000).toLocaleDateString() + '). An estimate, not an exact figure.' };
 }
 const COLS = [
   { key: 'name', label: 'Player', val: (r) => r.name.toLowerCase() },
@@ -223,8 +248,9 @@ function filterActive(c) {
 }
 function rowHtml(r, dim) {
   const timer = r.left == null ? '' : r.status === 'Hospital' ? `out in ${dur(r.left)}` : r.left > 0 ? `lands in ${dur(r.left)}` : 'landed';
+  const info = r.total ? estInfo(r) : null;
   const est = r.total
-    ? `<span class="est" data-id="${r.id}" title="Click to override">${fmt(r.total)}</span> <span class="muted">${r.pct != null ? Math.round(r.pct) + '% of you' : ''}${r.src === 'typed in' ? ' · typed in' : ''}</span>`
+    ? `<span class="est" data-id="${r.id}" title="${esc(info.tip)} Click to override.">${r.source === 'manual' ? '' : '~'}${fmt(r.total)}</span> <span class="muted">${r.pct != null ? Math.round(r.pct) + '% of you' : ''}</span><span class="age ${info.cls}" title="${esc(info.tip)}">${info.tag}</span>`
     : `<span class="est muted" data-id="${r.id}" title="Click to type in this player's total stats">none</span>`;
   const where = placeName(r.loc) + (r.from ? ` <span class="muted">from ${esc(placeName(r.from))}</span>` : '');
   const ago = r.actTs ? ` <span class="muted">${dur(now() - r.actTs)} ago</span>` : '';
@@ -242,6 +268,7 @@ function render() {
   const FUNNEL = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2h13l-5 6.2V14l-3-1.6V8.2z"/></svg>';
   $('head').innerHTML = COLS.map((c) => `<th class="${sort.key === c.key ? 'sorted' : ''}"><div class="th"><span class="lbl"${c.nosort ? '' : ` data-sort="${c.key}"`}>${c.label}${sort.key === c.key ? `<span class="arr">${sort.dir > 0 ? '▲' : '▼'}</span>` : ''}</span>${c.filter ? `<button data-filter="${c.key}" class="${filterActive(c) ? 'on' : ''}" title="Filter" aria-label="Filter ${c.label}">${FUNNEL}</button>` : ''}</div></th>`).join('');
 
+  $('ffsBox').hidden = !(needFfs && mode === 'live');
   const b = $('banner');
   $('goMsg').textContent = problem || (mode === 'live' ? 'Loaded — the table below is live.' : 'Everything you type here is saved in this browser automatically.');
   if (problem) { b.hidden = false; b.textContent = problem; }
@@ -287,7 +314,7 @@ function allyRow(r) {
   return '<div class="mate ' + esc(r.act) + '">' +
     '<span class="dot ' + esc(r.act) + '" title="' + esc(r.act) + '"></span>' +
     (r.id > 0 ? '<a href="https://www.torn.com/profiles.php?XID=' + r.id + '" target="_blank" rel="noopener">' + esc(r.name) + '</a>' : '<a>' + esc(r.name) + '</a>') +
-    '<span class="bs">' + (r.total ? fmt(r.total) : '—') + '</span>' +
+    (r.total ? '<span class="bs" title="' + esc(estInfo(r).tip) + '">~' + fmt(r.total) + '<span class="age ' + estInfo(r).cls + '">' + estInfo(r).tag + '</span></span>' : '<span class="bs" title="No estimate available">—</span>') +
     '<span class="sub">' + esc(placeName(r.loc)) + ' · ' + cond + ' · ' + seen + '</span></div>';
 }
 // Our own faction under the same location / status / activity filters. Only the matches are listed:
@@ -375,6 +402,7 @@ function syncSetup(open) {
 }
 function readForm() {
   if ($('tornKey').value.trim() !== S.tornKey) S.keyOk = false;
+  if ($('tornKey').value.trim() !== S.tornKey || $('ffsKey').value.trim() !== S.ffsKey) needFfs = false;
   for (const k of ['tornKey', 'ffsKey', 'factionId']) S[k] = $(k).value.trim();
   for (const k of ['beatPct', 'threatPct']) S[k] = Math.max(1, Number($(k).value) || S[k]);
   for (const k of ['strength', 'defense', 'speed', 'dexterity']) S.stats[k] = $(k).value.trim();
@@ -428,6 +456,7 @@ $('body').addEventListener('click', (e) => {
 fillForm(); schedule(); render();
 syncSetup(false); syncGate();
 $('unlock').onclick = () => unlock();
+$('ffsGo').onclick = () => registerFfs();
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
 $('gear').onclick = () => syncSetup($('settings').hidden);
 if (S.keyOk && S.unlocked) refresh().then(() => { if (mode === 'none') loadDemo(); }); else loadDemo();

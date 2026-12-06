@@ -57,8 +57,8 @@
   .tablewrap { height: calc(100vh - 330px); min-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
   table { width: 100%; min-width: 1120px; border-collapse: collapse; table-layout: fixed; }
   td { overflow: hidden; text-overflow: ellipsis; }
-  #head #head th:nth-child(1) { width: 19%; } #head th:nth-child(2) { width: 5%; } #head th:nth-child(3) { width: 13%; } #head th:nth-child(4) { width: 10%; } #head th:nth-child(5) { width: 10%; }
-  #head #head th:nth-child(6) { width: 15%; } #head th:nth-child(7) { width: 9%; } #head th:nth-child(8) { width: 5%; } #head th:nth-child(9) { width: 14%; }
+  #head th:nth-child(1) { width: 17%; } #head th:nth-child(2) { width: 5%; } #head th:nth-child(3) { width: 13%; } #head th:nth-child(4) { width: 10%; } #head th:nth-child(5) { width: 10%; }
+  #head th:nth-child(6) { width: 18%; } #head th:nth-child(7) { width: 9%; } #head th:nth-child(8) { width: 5%; } #head th:nth-child(9) { width: 13%; }
   tr.dim td { opacity: .32; } tr.dim:hover td { opacity: .7; }
   tr.gap td { height: 62px; border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); background: var(--bg); }
   tr.gap:hover { background: none; }
@@ -174,6 +174,12 @@
   [hidden] { display: none !important; }
   button:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(1); }
   .hero select { background: #000; border-color: #444; padding: 4px 6px; }
+  .age { display: inline-block; margin-left: 5px; padding: 0 4px; border: 1px solid #555; border-radius: 3px; color: #aaa; font-size: 10.5px; font-weight: 400; line-height: 14px; vertical-align: 1px; cursor: help; }
+  .age.old1 { color: #f0a83a; border-color: #7a5a22; } .age.old2 { color: #e9695f; border-color: #7a322c; }
+  #estNote { color: #9a9a9a; font-size: 11.5px; }
+  #ffsBox { border: 1px solid #000; background: #2c3520; color: #dfe8c8; border-radius: 5px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; }
+  #ffsBox a { color: var(--accent); } .ffsRow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 8px; }
+  #ffsBox label.chk { color: #fff; font-weight: 400; } #ffsMsg { color: #f0c466; }
 </style>
 </head>
 <body>
@@ -246,14 +252,24 @@
       <p class="hint">One Limited key does everything: enemy locations and hospital timers, your own stats, and (if that key is registered with FF Scouter) estimated enemy stats. Your key goes straight from this page to api.torn.com and ffscouter.com and nowhere else.</p>
       <table class="keyuse" aria-label="How your API key is used">
         <tr><th>Data storage</th><th>Data sharing</th><th>Purpose of use</th><th>Key storage &amp; sharing</th><th>Key access level</th></tr>
-        <tr><td>Only in this browser</td><td>Nobody</td><td>Ranked-war target finding</td><td>Stored in this browser's local storage; not shared</td><td>Limited (Public works without your own stats or FF Scouter)</td></tr>
+        <tr><td>Only in this browser</td><td>Nobody</td><td>Ranked-war target finding</td><td>Stored in this browser's local storage. Sent to FF Scouter only if you choose to register there</td><td>Limited (Public works without your own stats or FF Scouter)</td></tr>
       </table>
     </div>
   </details>
 
   <div id="banner" hidden></div>
+  <div id="ffsBox" hidden>
+    <b>One more step for enemy stats.</b> Your Torn key isn't registered with FF Scouter yet, so stat estimates are blank.
+    Registering sends your Torn key to FF Scouter, which keeps it and uses it under its own
+    <a href="https://ffscouter.com/privacy" target="_blank" rel="noopener">data policy</a>. It is free.
+    <div class="ffsRow">
+      <label class="chk"><input type="checkbox" id="ffsAgree"> I agree to FF Scouter's data policy</label>
+      <button id="ffsGo" class="primary">Register my key with FF Scouter</button>
+      <span id="ffsMsg"></span>
+    </div>
+  </div>
   <div id="places"></div>
-  <div id="bar"><span id="count"></span><button id="clear">Clear filters</button><span class="sp"></span><button id="allies" aria-pressed="false">Show the team</button></div>
+  <div id="bar"><span id="count"></span><button id="clear">Clear filters</button><span id="estNote">~ Stats are FF Scouter estimates, not exact. The small tag is how old each one is; hover for its source.</span><span class="sp"></span><button id="allies" aria-pressed="false">Show the team</button></div>
   <div id="split">
   <div class="tablewrap">
     <table>

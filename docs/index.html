@@ -57,8 +57,8 @@
   .tablewrap { height: calc(100vh - 330px); min-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
   table { width: 100%; min-width: 1120px; border-collapse: collapse; table-layout: fixed; }
   td { overflow: hidden; text-overflow: ellipsis; }
-  #head #head th:nth-child(1) { width: 19%; } #head th:nth-child(2) { width: 5%; } #head th:nth-child(3) { width: 13%; } #head th:nth-child(4) { width: 10%; } #head th:nth-child(5) { width: 10%; }
-  #head #head th:nth-child(6) { width: 15%; } #head th:nth-child(7) { width: 9%; } #head th:nth-child(8) { width: 5%; } #head th:nth-child(9) { width: 14%; }
+  #head th:nth-child(1) { width: 17%; } #head th:nth-child(2) { width: 5%; } #head th:nth-child(3) { width: 13%; } #head th:nth-child(4) { width: 10%; } #head th:nth-child(5) { width: 10%; }
+  #head th:nth-child(6) { width: 18%; } #head th:nth-child(7) { width: 9%; } #head th:nth-child(8) { width: 5%; } #head th:nth-child(9) { width: 13%; }
   tr.dim td { opacity: .32; } tr.dim:hover td { opacity: .7; }
   tr.gap td { height: 62px; border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); background: var(--bg); }
   tr.gap:hover { background: none; }
@@ -174,6 +174,12 @@
   [hidden] { display: none !important; }
   button:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(1); }
   .hero select { background: #000; border-color: #444; padding: 4px 6px; }
+  .age { display: inline-block; margin-left: 5px; padding: 0 4px; border: 1px solid #555; border-radius: 3px; color: #aaa; font-size: 10.5px; font-weight: 400; line-height: 14px; vertical-align: 1px; cursor: help; }
+  .age.old1 { color: #f0a83a; border-color: #7a5a22; } .age.old2 { color: #e9695f; border-color: #7a322c; }
+  #estNote { color: #9a9a9a; font-size: 11.5px; }
+  #ffsBox { border: 1px solid #000; background: #2c3520; color: #dfe8c8; border-radius: 5px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px; }
+  #ffsBox a { color: var(--accent); } .ffsRow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 8px; }
+  #ffsBox label.chk { color: #fff; font-weight: 400; } #ffsMsg { color: #f0c466; }
 </style>
 </head>
 <body>
@@ -246,14 +252,24 @@
       <p class="hint">One Limited key does everything: enemy locations and hospital timers, your own stats, and (if that key is registered with FF Scouter) estimated enemy stats. Your key goes straight from this page to api.torn.com and ffscouter.com and nowhere else.</p>
       <table class="keyuse" aria-label="How your API key is used">
         <tr><th>Data storage</th><th>Data sharing</th><th>Purpose of use</th><th>Key storage &amp; sharing</th><th>Key access level</th></tr>
-        <tr><td>Only in this browser</td><td>Nobody</td><td>Ranked-war target finding</td><td>Stored in this browser's local storage; not shared</td><td>Limited (Public works without your own stats or FF Scouter)</td></tr>
+        <tr><td>Only in this browser</td><td>Nobody</td><td>Ranked-war target finding</td><td>Stored in this browser's local storage. Sent to FF Scouter only if you choose to register there</td><td>Limited (Public works without your own stats or FF Scouter)</td></tr>
       </table>
     </div>
   </details>
 
   <div id="banner" hidden></div>
+  <div id="ffsBox" hidden>
+    <b>One more step for enemy stats.</b> Your Torn key isn't registered with FF Scouter yet, so stat estimates are blank.
+    Registering sends your Torn key to FF Scouter, which keeps it and uses it under its own
+    <a href="https://ffscouter.com/privacy" target="_blank" rel="noopener">data policy</a>. It is free.
+    <div class="ffsRow">
+      <label class="chk"><input type="checkbox" id="ffsAgree"> I agree to FF Scouter's data policy</label>
+      <button id="ffsGo" class="primary">Register my key with FF Scouter</button>
+      <span id="ffsMsg"></span>
+    </div>
+  </div>
   <div id="places"></div>
-  <div id="bar"><span id="count"></span><button id="clear">Clear filters</button><span class="sp"></span><button id="allies" aria-pressed="false">Show the team</button></div>
+  <div id="bar"><span id="count"></span><button id="clear">Clear filters</button><span id="estNote">~ Stats are FF Scouter estimates, not exact. The small tag is how old each one is; hover for its source.</span><span class="sp"></span><button id="allies" aria-pressed="false">Show the team</button></div>
   <div id="split">
   <div class="tablewrap">
     <table>
@@ -621,7 +637,7 @@ function loadDemo() {
     else if (roll < 0.81) { state = 'Jail'; description = 'In jail'; until = t + 60 * int(5, 120); }
     const a2 = Math.random(), act = a2 < 0.3 ? 'Online' : a2 < 0.45 ? 'Idle' : 'Offline';
     const seen = t - (act === 'Online' ? int(0, 120) : act === 'Idle' ? int(300, 1500) : int(1800, 86400));
-    if (Math.random() > 0.08) { const total = me * Math.pow(10, rnd(-1.3, 0.9)); demoEst[id] = { total, ff: Math.min(3, 1 + (8 / 3) * Math.sqrt(total / me)) }; }
+    if (Math.random() > 0.08) { const total = me * Math.pow(10, rnd(-1.3, 0.9)); demoEst[id] = { total, ff: Math.min(3, 1 + (8 / 3) * Math.sqrt(total / me)), source: Math.random() < 0.8 ? 'bss' : 'premium', updated: t - Math.floor(86400 * Math.pow(10, rnd(-1.5, 2.3))) }; }
     return { id, name: name(), level: int(15, 100), status: { state, description, until }, last_action: { status: act, timestamp: seen } };
   };
   // Negative ids: these people do not exist, so nothing links out to a real Torn profile.
@@ -632,20 +648,35 @@ function loadDemo() {
 }
 
 // ---------- data: FF Scouter ----------
+let needFfs = false; // true once FF Scouter says this key is not registered; stops us asking again every refresh
+async function registerFfs() {
+  const msg = (t) => { $('ffsMsg').textContent = t; };
+  if (!$('ffsAgree').checked) { msg('Tick the box first.'); return; }
+  $('ffsGo').disabled = true; msg('Registering…');
+  try {
+    const r = await fetch('https://ffscouter.com/api/v1/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: S.ffsKey || S.tornKey, agree_to_data_policy: true, signup_source: 'warpath' }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.success) throw new Error(j.error || 'HTTP ' + r.status);
+    needFfs = false; msg(''); $('ffsAgree').checked = false;
+    await loadEstimates();
+  } catch (e) { msg('FF Scouter would not register this key: ' + e.message); }
+  finally { $('ffsGo').disabled = false; }
+}
 async function loadEstimates() {
   const key = S.ffsKey || S.tornKey;
-  if (!key) { render(); return; }
+  if (!key || needFfs) { render(); return; }
   const t = now();
-  const need = rows.concat(allies).map((r) => r.id).filter((id) => !S.est[id] || t - S.est[id].fetched > EST_TTL);
+  const need = rows.concat(allies).map((r) => r.id).filter((id) => !S.est[id] || !('source' in S.est[id]) || t - S.est[id].fetched > EST_TTL);
   try {
     for (let i = 0; i < need.length; i += 200) {
       const r = await fetch(`https://ffscouter.com/api/v1/get-stats?key=${encodeURIComponent(key)}&targets=${need.slice(i, i + 200).join(',')}`);
       const j = await r.json().catch(() => null);
       if (!Array.isArray(j)) {
-        const why = j && j.code === 6 ? 'this key is not registered with FF Scouter (register it at ffscouter.com)' : (j && j.error) || 'HTTP ' + r.status;
-        throw new Error('FF Scouter: ' + why);
+        if (j && j.code === 6) { needFfs = true; render(); return; }
+        throw new Error('FF Scouter: ' + ((j && j.error) || 'HTTP ' + r.status));
       }
-      for (const p of j) S.est[p.player_id] = { total: p.bs_estimate || null, ff: p.fair_fight || null, updated: p.last_updated || null, fetched: t };
+      for (const p of j) S.est[p.player_id] = { total: p.bs_estimate || null, ff: p.fair_fight || null, updated: p.last_updated || null, source: p.source || null, fetched: t };
     }
     save(); render();
   } catch (e) { problem = e.message; render(); }
@@ -660,7 +691,17 @@ function decorate(r) {
   const pct = total && me ? (total / me) * 100 : null;
   let beat = 'Unknown';
   if (pct != null) beat = pct <= S.beatPct ? 'Yes' : pct >= S.threatPct ? 'No' : 'Toss-up';
-  return Object.assign({}, r, { total, pct, beat, ff: manual ? null : e && e.ff, src: manual ? 'typed in' : e && e.total ? 'FFS' : '', left: r.until ? r.until - now() : null });
+  return Object.assign({}, r, { total, pct, beat, ff: manual ? null : e && e.ff, src: manual ? 'typed in' : e && e.total ? 'FFS' : '', source: manual ? 'manual' : (e && e.source) || null, updated: manual ? null : (e && e.updated) || null, left: r.until ? r.until - now() : null });
+}
+// Every stat figure is an estimate: say where it came from and how old it is.
+const SOURCES = { bss: 'FF Scouter estimate', premium: 'FF Scouter premium estimate', spy: 'Spy report via FF Scouter', spies: 'Spy report via FF Scouter' };
+function estInfo(r) {
+  if (r.source === 'manual') return { tag: 'typed', cls: '', tip: 'Typed in by you on this device, not from FF Scouter.' };
+  const name = SOURCES[r.source] || 'FF Scouter estimate';
+  if (!r.updated) return { tag: 'age ?', cls: 'old1', tip: name + ', date unknown. An estimate, not an exact figure.' };
+  const age = Math.max(0, now() - r.updated), d = age / 86400;
+  const tag = age < 3600 ? Math.max(1, Math.round(age / 60)) + 'm' : age < 172800 ? Math.round(age / 3600) + 'h' : d < 365 ? Math.round(d) + 'd' : (d / 365).toFixed(1) + 'y';
+  return { tag, cls: d > 90 ? 'old2' : d > 30 ? 'old1' : '', tip: name + ', last updated ' + tag + ' ago (' + new Date(r.updated * 1000).toLocaleDateString() + '). An estimate, not an exact figure.' };
 }
 const COLS = [
   { key: 'name', label: 'Player', val: (r) => r.name.toLowerCase() },
@@ -694,8 +735,9 @@ function filterActive(c) {
 }
 function rowHtml(r, dim) {
   const timer = r.left == null ? '' : r.status === 'Hospital' ? `out in ${dur(r.left)}` : r.left > 0 ? `lands in ${dur(r.left)}` : 'landed';
+  const info = r.total ? estInfo(r) : null;
   const est = r.total
-    ? `<span class="est" data-id="${r.id}" title="Click to override">${fmt(r.total)}</span> <span class="muted">${r.pct != null ? Math.round(r.pct) + '% of you' : ''}${r.src === 'typed in' ? ' · typed in' : ''}</span>`
+    ? `<span class="est" data-id="${r.id}" title="${esc(info.tip)} Click to override.">${r.source === 'manual' ? '' : '~'}${fmt(r.total)}</span> <span class="muted">${r.pct != null ? Math.round(r.pct) + '% of you' : ''}</span><span class="age ${info.cls}" title="${esc(info.tip)}">${info.tag}</span>`
     : `<span class="est muted" data-id="${r.id}" title="Click to type in this player's total stats">none</span>`;
   const where = placeName(r.loc) + (r.from ? ` <span class="muted">from ${esc(placeName(r.from))}</span>` : '');
   const ago = r.actTs ? ` <span class="muted">${dur(now() - r.actTs)} ago</span>` : '';
@@ -713,6 +755,7 @@ function render() {
   const FUNNEL = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2h13l-5 6.2V14l-3-1.6V8.2z"/></svg>';
   $('head').innerHTML = COLS.map((c) => `<th class="${sort.key === c.key ? 'sorted' : ''}"><div class="th"><span class="lbl"${c.nosort ? '' : ` data-sort="${c.key}"`}>${c.label}${sort.key === c.key ? `<span class="arr">${sort.dir > 0 ? '▲' : '▼'}</span>` : ''}</span>${c.filter ? `<button data-filter="${c.key}" class="${filterActive(c) ? 'on' : ''}" title="Filter" aria-label="Filter ${c.label}">${FUNNEL}</button>` : ''}</div></th>`).join('');
 
+  $('ffsBox').hidden = !(needFfs && mode === 'live');
   const b = $('banner');
   $('goMsg').textContent = problem || (mode === 'live' ? 'Loaded — the table below is live.' : 'Everything you type here is saved in this browser automatically.');
   if (problem) { b.hidden = false; b.textContent = problem; }
@@ -758,7 +801,7 @@ function allyRow(r) {
   return '<div class="mate ' + esc(r.act) + '">' +
     '<span class="dot ' + esc(r.act) + '" title="' + esc(r.act) + '"></span>' +
     (r.id > 0 ? '<a href="https://www.torn.com/profiles.php?XID=' + r.id + '" target="_blank" rel="noopener">' + esc(r.name) + '</a>' : '<a>' + esc(r.name) + '</a>') +
-    '<span class="bs">' + (r.total ? fmt(r.total) : '—') + '</span>' +
+    (r.total ? '<span class="bs" title="' + esc(estInfo(r).tip) + '">~' + fmt(r.total) + '<span class="age ' + estInfo(r).cls + '">' + estInfo(r).tag + '</span></span>' : '<span class="bs" title="No estimate available">—</span>') +
     '<span class="sub">' + esc(placeName(r.loc)) + ' · ' + cond + ' · ' + seen + '</span></div>';
 }
 // Our own faction under the same location / status / activity filters. Only the matches are listed:
@@ -846,6 +889,7 @@ function syncSetup(open) {
 }
 function readForm() {
   if ($('tornKey').value.trim() !== S.tornKey) S.keyOk = false;
+  if ($('tornKey').value.trim() !== S.tornKey || $('ffsKey').value.trim() !== S.ffsKey) needFfs = false;
   for (const k of ['tornKey', 'ffsKey', 'factionId']) S[k] = $(k).value.trim();
   for (const k of ['beatPct', 'threatPct']) S[k] = Math.max(1, Number($(k).value) || S[k]);
   for (const k of ['strength', 'defense', 'speed', 'dexterity']) S.stats[k] = $(k).value.trim();
@@ -899,6 +943,7 @@ $('body').addEventListener('click', (e) => {
 fillForm(); schedule(); render();
 syncSetup(false); syncGate();
 $('unlock').onclick = () => unlock();
+$('ffsGo').onclick = () => registerFfs();
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
 $('gear').onclick = () => syncSetup($('settings').hidden);
 if (S.keyOk && S.unlocked) refresh().then(() => { if (mode === 'none') loadDemo(); }); else loadDemo();
