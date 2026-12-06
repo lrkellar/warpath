@@ -173,6 +173,7 @@
   footer { color: #7d8791; }
   [hidden] { display: none !important; }
   button:disabled { opacity: .45; cursor: not-allowed; filter: grayscale(1); }
+  .hero select { background: #000; border-color: #444; padding: 4px 6px; }
 </style>
 </head>
 <body>
@@ -206,7 +207,11 @@
     <span id="status"></span>
   </div>
   <div class="heroActions">
-    <label class="chk"><input type="checkbox" id="auto"> Auto-refresh 30s</label>
+    <label class="chk">Refresh every
+      <select id="every" aria-label="Refresh interval">
+        <option value="10">10 sec</option><option value="15">15 sec</option><option value="30">30 sec</option>
+        <option value="60">1 min</option><option value="120">2 min</option><option value="0">Off</option>
+      </select></label>
     <button id="refresh" class="primary">Refresh live</button>
     <button id="snap">Sample data</button>
     <button id="gear" title="Setup" aria-label="Setup" aria-expanded="false" hidden>&#9881;</button>

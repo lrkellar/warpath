@@ -8,7 +8,7 @@ const EST_TTL = 3600; // FF Scouter asks callers to cache for about an hour
 const S = Object.assign({
   tornKey: '', ffsKey: '', factionId: '',
   stats: { strength: '', defense: '', speed: '', dexterity: '' },
-  beatPct: 80, threatPct: 120, auto: false, keyOk: false, unlocked: false, showAllies: false,
+  beatPct: 80, threatPct: 120, every: 15, keyOk: false, unlocked: false, showAllies: false,
   est: {},     // id -> { total, ff, updated, fetched }
   manual: {},  // id -> total typed by the user
 }, JSON.parse(localStorage.getItem(STORE) || '{}'));
@@ -343,7 +343,7 @@ function openPop(btn, key) {
 function fillForm() {
   for (const k of ['tornKey', 'ffsKey', 'factionId', 'beatPct', 'threatPct']) $(k).value = S[k];
   for (const k of ['strength', 'defense', 'speed', 'dexterity']) $(k).value = S.stats[k];
-  $('auto').checked = S.auto;
+  $('every').value = String(S.every);
 }
 // Setup collapses to the gear once a key has worked; it stays open until then.
 function syncSetup(open) {
@@ -357,15 +357,22 @@ function readForm() {
   for (const k of ['tornKey', 'ffsKey', 'factionId']) S[k] = $(k).value.trim();
   for (const k of ['beatPct', 'threatPct']) S[k] = Math.max(1, Number($(k).value) || S[k]);
   for (const k of ['strength', 'defense', 'speed', 'dexterity']) S.stats[k] = $(k).value.trim();
-  S.auto = $('auto').checked;
+  S.every = Number($('every').value);
   save();
 }
+let refetch = null, loading = false;
 function schedule() {
-  clearInterval(timer);
-  let n = 0; // redraw every 15s so timers count down; refetch every 30s if asked
-  timer = setInterval(() => { n++; if ($('pop')) return; if (S.auto && mode === 'live' && n % 2 === 0) refresh(); else if (mode !== 'none') render(); }, 15000);
+  clearInterval(timer); clearInterval(refetch);
+  // Redraw every 15s so timers keep counting down between fetches.
+  timer = setInterval(() => { if (!$('pop') && mode !== 'none' && !loading) render(); }, 15000);
+  // Refetch at the chosen interval. Skipped while a filter menu is open or the tab is in the background.
+  if (S.every > 0) refetch = setInterval(async () => {
+    if (mode !== 'live' || loading || $('pop') || document.hidden) return;
+    loading = true;
+    try { await refresh(); } finally { loading = false; }
+  }, S.every * 1000);
 }
-document.addEventListener('change', (e) => { if (e.target.closest('#settings') || e.target.id === 'auto') { readForm(); render(); } });
+document.addEventListener('change', (e) => { if (e.target.closest('#settings') || e.target.id === 'every') { readForm(); render(); if (e.target.id === 'every') schedule(); } });
 document.addEventListener('mousedown', (e) => { if ($('pop') && !e.target.closest('#pop') && !e.target.closest('[data-filter]')) closePop(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePop(); });
 $('refresh').onclick = $('go').onclick = () => { readForm(); refresh(); };
