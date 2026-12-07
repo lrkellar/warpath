@@ -200,7 +200,14 @@ async function refresh() {
 // ---------- demo: a made-up faction, shown until someone has unlocked and loaded with a working key ----------
 const DEMO_ME = 2e9;
 let demoEst = {};
-const meTotal = () => myTotal() || (mode === 'demo' ? DEMO_ME : 0);
+// Drug cooldown the player says they are on: Xanax is -35% to all battle stats, Vicodin +25% (Torn wiki).
+const DRUGS = { xanax: { mult: 0.65, label: 'Xanax −35%' }, vicodin: { mult: 1.25, label: 'Vicodin +25%' } };
+const drugMult = () => (DRUGS[S.drug] ? DRUGS[S.drug].mult : 1);
+const meTotal = () => (myTotal() || (mode === 'demo' ? DEMO_ME : 0)) * drugMult();
+function syncDrug() {
+  $('drugXanax').checked = S.drug === 'xanax'; $('drugVicodin').checked = S.drug === 'vicodin';
+  document.body.classList.toggle('drug-xanax', S.drug === 'xanax'); document.body.classList.toggle('drug-vicodin', S.drug === 'vicodin');
+}
 function loadDemo() {
   const t = now(), me = myTotal() || DEMO_ME;
   const rnd = (lo, hi) => lo + Math.random() * (hi - lo), int = (lo, hi) => Math.floor(rnd(lo, hi + 1)), pick = (arr) => arr[int(0, arr.length - 1)];
@@ -347,7 +354,7 @@ function thenSort() {
 function setThen(key, d) { S.then = { key, dir: d }; save(); render(); }
 function render() {
   const me = myTotal();
-  $('mySummary').textContent = me ? `Your total: ${fmt(me)}` : 'Enter your four stats or load them (250m, 1.2b and plain numbers all work).';
+  $('mySummary').textContent = me ? `Your total: ${fmt(me)}` + (DRUGS[S.drug] ? ` · counted as ${fmt(me * drugMult())} (${DRUGS[S.drug].label})` : '') : 'Enter your four stats or load them (250m, 1.2b and plain numbers all work).';
   const then2 = thenSort();
   const FUNNEL = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2h13l-5 6.2V14l-3-1.6V8.2z"/></svg>';
   $('head').innerHTML = COLS.map((c) => `<th class="${sort.key === c.key ? 'sorted' : ''}"><div class="th"><span class="lbl"${c.nosort ? '' : ` data-sort="${c.key}"`}>${c.label}${sort.key === c.key ? `<span class="arr">${sort.dir > 0 ? '▲' : '▼'}</span>` : then2.key === c.key ? `<span class="arr2" title="Second sort (matches only)">2${then2.dir > 0 ? '▲' : '▼'}</span>` : ''}</span>${c.filter ? `<button data-filter="${c.key}" class="${filterActive(c) ? 'on' : ''}" title="Filter" aria-label="Filter ${c.label}">${FUNNEL}</button>` : ''}</div></th>`).join('');
@@ -524,6 +531,9 @@ $('allies').onclick = () => {
 $('then').innerHTML = COLS.filter((c) => !c.nosort).map((c) => '<option value="' + c.key + '">' + c.label.replace(' (FFS)', '') + '</option>').join('');
 $('then').onchange = () => setThen($('then').value, 1);
 $('thenDir').onclick = () => { const t = thenSort(); setThen(t.key, -t.dir); };
+// one drug cooldown at a time, as in Torn: ticking one unticks the other
+for (const [id, d] of [['drugXanax', 'xanax'], ['drugVicodin', 'vicodin']]) $(id).onchange = () => { S.drug = $(id).checked ? d : ''; save(); syncDrug(); render(); };
+syncDrug();
 $('clear').onclick = () => { Object.assign(F, { loc: null, status: null, rev: null, beat: null, act: null, maxPct: null, hideUnknown: false, hospWithin: null }); render(); };
 $('head').addEventListener('click', (e) => {
   const fb = e.target.closest('[data-filter]'), sb = e.target.closest('[data-sort]');

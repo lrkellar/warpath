@@ -212,6 +212,15 @@
   .wburn .k { color: #9ccc2e; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-right: 4px; }
   .lead .togo { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 2px; }
   .lead .togo b { font: 400 17px/1 Impact, "Arial Narrow Bold", sans-serif; color: inherit; letter-spacing: .02em; }
+  .drugs { display: inline-flex; gap: 12px; padding: 4px 10px; background: rgba(20,20,22,.7); border: 1px solid #000; border-radius: 5px; box-shadow: inset 0 1px 0 #3a3a3a; }
+  .hero .drugs label.chk { margin: 0; font-size: 12.5px; cursor: pointer; white-space: nowrap; } .drugs input { width: auto; margin: 0; }
+  .drugs .dx span { color: #e9695f; font-weight: 700; } .drugs .dv span { color: #6fb1ff; font-weight: 700; }
+  /* drug haze: a soft tint over the whole page, heaviest at the edges, so it is obvious an adjustment is on */
+  body::after { content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: 0; transition: opacity .6s; }
+  body.drug-xanax::after { opacity: 1; background: radial-gradient(ellipse at 50% 45%, rgba(200,30,30,.05) 30%, rgba(210,35,30,.20) 75%, rgba(170,15,15,.42) 100%); animation: haze 7s ease-in-out infinite; }
+  body.drug-vicodin::after { opacity: 1; background: radial-gradient(ellipse at 50% 45%, rgba(40,110,255,.05) 30%, rgba(45,120,255,.20) 75%, rgba(20,70,220,.42) 100%); animation: haze 7s ease-in-out infinite; }
+  @keyframes haze { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { body::after { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -246,6 +255,10 @@
   </div>
   <div id="war" hidden aria-label="Current ranked war"></div>
   <div class="heroActions">
+    <span class="drugs" role="group" aria-label="Drug cooldown you are on">
+      <label class="chk dx" title="On Xanax cooldown: your battle stats count as 35% lower when working out who you can beat"><input type="checkbox" id="drugXanax"> Xanax <span>−35%</span></label>
+      <label class="chk dv" title="On Vicodin cooldown: your battle stats count as 25% higher when working out who you can beat"><input type="checkbox" id="drugVicodin"> Vicodin <span>+25%</span></label>
+    </span>
     <label class="chk">Refresh every
       <select id="every" aria-label="Refresh interval">
         <option value="10">10 sec</option><option value="15">15 sec</option><option value="30">30 sec</option>

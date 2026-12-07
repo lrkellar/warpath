@@ -19,6 +19,7 @@ Double-click `start.bat`, or run `node server.js` and open http://localhost:8787
 - Paste a Torn **Limited** API key in Setup and press *Save and load live data*. Leave the faction ID blank
   to use your current ranked-war opponent. The same key is used for FF Scouter; if it is not registered there yet, the page offers a one-click registration.
 - The war box also shows the burn-down: the amount the lead target drops each hour once the war is 24 hours old (1% of the original target), and a countdown to when the falling target meets the current lead.
+- Tick *Xanax* or *Vicodin* in the header while on that cooldown: your stats are counted 35% lower or 25% higher when working out who you can beat, and the page takes a red or blue haze as a reminder.
 - The header shows the current ranked war: both scores, lead against the target, and each side's chain with its timer.
 - The Sort box above the table shows the first sort (the header you clicked) and lets you pick a second sort and its direction; the second sort applies only to players matching your filters. Shift+click a header does the same. Last action sorts Online, Idle, Offline, then by time.
 - The Revives column shows each enemy's revive setting: On (anyone), Faction only, or Off. It can be filtered and sorted like the others.
